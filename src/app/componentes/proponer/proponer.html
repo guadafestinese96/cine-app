@@ -1,0 +1,61 @@
+<div class="contenedor pagina proponer">
+  <h1>Proponé una película</h1>
+  <p class="texto-suave bajada">¿Hay una película que te gustaría ver en CineWidi y no está en la cartelera? Contanos cuál y por qué. Podés tener una propuesta en revisión a la vez.</p>
+
+  @if (cargando()) {
+    <p class="texto-suave">Cargando…</p>
+  } @else {
+    @if (pendiente(); as p) {
+      <!-- Ya tiene una propuesta esperando respuesta: no puede mandar otra. -->
+      <section class="panel en-revision" aria-label="Tu propuesta en revisión">
+        <span class="estado pendiente">En revisión</span>
+        <h2>{{ p.titulo }}</h2>
+        <p>{{ p.descripcion }}</p>
+        <p class="texto-suave"><strong>Por qué:</strong> {{ p.motivo }}</p>
+        <p class="texto-suave chico">Enviada el {{ p.created_at | date: "d 'de' MMMM" }}. Cuando la revisemos te llega un aviso y vas a poder proponer otra.</p>
+      </section>
+    } @else {
+      <!-- Formulario reactivo: título, descripción y motivo, con límite de caracteres. -->
+      <form class="panel" [formGroup]="form" (ngSubmit)="enviar()" novalidate>
+        <div class="campo">
+          <label for="pr-titulo">Título de la película</label>
+          <input id="pr-titulo" class="entrada" formControlName="titulo" [attr.maxlength]="maxTitulo" />
+          @if (invalido('titulo')) {
+            <span class="error-campo">Escribí el título.</span>
+          }
+        </div>
+        <div class="campo">
+          <label for="pr-descripcion">¿De qué se trata?</label>
+          <textarea id="pr-descripcion" class="entrada" rows="4" formControlName="descripcion" [attr.maxlength]="maxTexto"></textarea>
+          <span class="contador texto-suave">{{ form.controls.descripcion.value.length }}/{{ maxTexto }}</span>
+          @if (invalido('descripcion')) {
+            <span class="error-campo">Contanos brevemente de qué se trata.</span>
+          }
+        </div>
+        <div class="campo">
+          <label for="pr-motivo">¿Por qué la querés ver en el cine?</label>
+          <textarea id="pr-motivo" class="entrada" rows="3" formControlName="motivo" [attr.maxlength]="maxTexto"></textarea>
+          <span class="contador texto-suave">{{ form.controls.motivo.value.length }}/{{ maxTexto }}</span>
+          @if (invalido('motivo')) {
+            <span class="error-campo">Contanos por qué te gustaría verla.</span>
+          }
+        </div>
+        <button class="boton" type="submit" [disabled]="enviando()">{{ enviando() ? 'Enviando…' : 'Enviar propuesta' }}</button>
+      </form>
+    }
+
+    <!-- Historial: propuestas ya respondidas. -->
+    @if (anteriores().length) {
+      <h2 class="subtitulo">Tus propuestas anteriores</h2>
+      <ul class="historial">
+        @for (p of anteriores(); track p.id) {
+          <li>
+            <strong>{{ p.titulo }}</strong>
+            <span class="estado" [class.aceptada]="p.estado === 'aceptada'" [class.rechazada]="p.estado === 'rechazada'">{{ textoEstado(p) }}</span>
+            <span class="texto-suave chico">{{ p.created_at | date: 'd/M/yyyy' }}</span>
+          </li>
+        }
+      </ul>
+    }
+  }
+</div>

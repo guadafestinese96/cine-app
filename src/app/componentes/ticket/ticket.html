@@ -7,8 +7,10 @@
       <a routerLink="/catalogo" class="boton secundario chico">Ir a la cartelera</a>
     </div>
   } @else {
+    <!-- Variable de template para no repetir compra()!. -->
     @let c = compra()!;
     <header class="encabezado">
+      <!-- Mensaje de compra recién hecha, con aviso de adulto y puntos ganados. -->
       @if (nueva()) {
         <h1>¡Listo, ya tenés tu entrada!</h1>
         @if (requiereAdulto()) {
@@ -29,6 +31,7 @@
       }
     </header>
 
+    <!-- La entrada: datos de la función, butacas (con clase según el tipo) y candy. -->
     <article class="entrada-papel ticket" [class.cancelada]="c.estado === 'cancelada'">
       <div class="ticket-arriba">
         <span class="marca">CineWidi</span>
@@ -61,6 +64,7 @@
         }
       </div>
       <hr class="troquel" />
+      <!-- QR (o sello "Cancelada"), código y estado de los dos sellos: entrada y candy. -->
       <div class="ticket-abajo">
         @if (c.estado === 'cancelada') {
           <p class="sello">Cancelada</p>
@@ -81,6 +85,7 @@
       </div>
     </article>
 
+    <!-- Descargar el PDF (deshabilitado si está cancelada) y volver. -->
     <div class="acciones">
       <button type="button" class="boton" (click)="descargar()" [disabled]="descargando() || c.estado === 'cancelada'">
         {{ descargando() ? 'Generando PDF…' : 'Descargar PDF' }}

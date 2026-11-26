@@ -10,6 +10,8 @@ export const sessionGuard: CanActivateFn = () => {
   return true;
 };
 
+// Lee el id de la pestaña de sessionStorage; si no existe lo crea con un UUID aleatorio.
+// sessionStorage es por pestaña: otra pestaña = otro id = otras reservas.
 export function obtenerSessionId(): string {
   let id: string | null = null;
   try {

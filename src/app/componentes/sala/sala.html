@@ -1,4 +1,5 @@
 <div class="contenedor pagina">
+  <!-- Indicador de pasos de la compra. -->
   <ol class="pasos" aria-label="Pasos de la compra">
     <li aria-current="step">Butacas</li>
     <li>Candy bar</li>
@@ -7,6 +8,17 @@
 
   @if (cargando()) {
     <p class="texto-suave">Preparando la sala…</p>
+  <!-- Si algún control falló (función empezada, sin venta, edad), se muestra el motivo. -->
+  <!-- La función fue cancelada por el cine (pedido del 10/03). -->
+  } @else if (cancelada()) {
+    <div class="vacio">
+      <p><strong>Esta función fue cancelada por el cine.</strong></p>
+      @if (funcion()?.motivo_cancelacion) {
+        <p class="texto-suave">Motivo: {{ funcion()?.motivo_cancelacion }}</p>
+      }
+      <p class="texto-suave">Si tenías entradas, te devolvimos el total como crédito en tu cuenta para elegir otra función.</p>
+      <a [routerLink]="['/pelicula', funcion()?.pelicula_id]" class="boton secundario chico">Ver otras funciones</a>
+    </div>
   } @else if (bloqueo()) {
     <div class="vacio">
       <p>{{ bloqueo() }}</p>
@@ -21,6 +33,7 @@
       <a [routerLink]="['/pelicula', pelicula()?.id]" class="boton fantasma chico">Cambiar horario</a>
     </header>
 
+    <!-- Aviso de adulto acompañante (pedido del 12/02). -->
     @if (esMenor() || restriccion() > 0) {
       <p class="mensaje info aviso-edad" [attr.role]="esMenor() ? 'alert' : null">
         @if (esMenor()) {
@@ -31,8 +44,48 @@
       </p>
     }
 
+    <!-- Lista de espera (pedido del 10/03): me llegó el turno y tengo butacas guardadas. -->
+    @if (esMiTurno()) {
+      <div class="mensaje ok turno" role="alert">
+        <strong>¡Es tu turno en la lista de espera!</strong>
+        Te guardamos {{ miLugar()!.cantidad }} {{ miLugar()!.cantidad === 1 ? 'butaca' : 'butacas' }} (ya están marcadas en el plano).
+        Tenés {{ minutosTurno }} minutos para comprarlas; si no, pasan a la siguiente persona.
+        <button type="button" class="boton fantasma chico" [disabled]="anotando()" (click)="salirDeLaLista()">No las quiero</button>
+      </div>
+    }
+
+    <!-- Lista de espera: la función está agotada. -->
+    @if (agotada() && !esMiTurno()) {
+      <section class="panel espera" aria-labelledby="titulo-espera">
+        <h2 id="titulo-espera">Función agotada</h2>
+        @if (!auth.usuarioActual()) {
+          <p>Para anotarte en la lista de espera necesitás una cuenta.</p>
+          <a routerLink="/login" class="boton chico">Iniciar sesión</a>
+        } @else if (miLugar()) {
+          <p>
+            Estás en la lista de espera: <strong>puesto {{ miLugar()!.posicion }}</strong>
+            ({{ miLugar()!.cantidad }} {{ miLugar()!.cantidad === 1 ? 'butaca' : 'butacas' }}).
+            Si alguien cancela, te avisamos y tenés {{ minutosTurno }} minutos para comprar.
+          </p>
+          <button type="button" class="boton fantasma chico" [disabled]="anotando()" (click)="salirDeLaLista()">Salir de la lista</button>
+        } @else {
+          <p>No quedan butacas. Anotate en la lista de espera: si alguien cancela, te avisamos y te guardamos las butacas {{ minutosTurno }} minutos.</p>
+          <div class="fila-espera">
+            <label for="cantidad-espera">Butacas que necesitás</label>
+            <select id="cantidad-espera" class="entrada" [value]="cantidadEspera()" (change)="cantidadEspera.set(+$any($event.target).value)">
+              @for (n of opcionesCantidad; track n) {
+                <option [value]="n">{{ n }}</option>
+              }
+            </select>
+            <button type="button" class="boton chico" [disabled]="anotando()" (click)="anotarme()">Anotarme</button>
+          </div>
+        }
+      </section>
+    }
+
     <div class="disposicion">
       <div class="panel mapa">
+        <!-- Mapa de butacas compartido: recibe el plano y los estados, y avisa con (tocar) qué butaca se tocó. -->
         <app-mapa-butacas
           [plano]="salaSrv.plano"
           [mias]="mias()"
@@ -44,6 +97,7 @@
         <p class="vivo texto-suave"><span class="punto" aria-hidden="true"></span>Las butacas se actualizan en vivo mientras elegís.</p>
       </div>
 
+      <!-- Resumen con forma de entrada de papel: butacas elegidas, precios y contador de la reserva. -->
       <aside class="resumen entrada-papel" aria-label="Resumen de butacas">
         <div class="resumen-arriba">
           <h2>Tus butacas</h2>
@@ -63,6 +117,7 @@
                 </li>
               }
             </ul>
+            <!-- Aviso de que se están comprando butacas VIP y cuánto cuestan. -->
             @if (hayVip()) {
               <p class="aviso-vip">Elegiste butacas VIP: cuestan ${{ precioVip() }} en lugar de ${{ precioEstandar() }}.</p>
             }
@@ -78,6 +133,7 @@
           }
         </div>
         <hr class="troquel" />
+        <!-- Total y botón para continuar al candy bar. -->
         <div class="resumen-abajo">
           <div class="total">
             <span>Total entradas</span>

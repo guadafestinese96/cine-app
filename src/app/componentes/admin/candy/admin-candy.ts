@@ -17,22 +17,28 @@ import { errorLegible } from '../../../core/utilidades';
 export class AdminCandyComponent {
   private srv = inject(CandyService);
   private avisos = inject(AvisosService);
+  // FormBuilder arma formularios reactivos. nonNullable: al hacer reset() vuelve a los valores iniciales.
   private fb = inject(FormBuilder).nonNullable;
 
+  // Categorías fijas: Pochoclos, Bebidas, Golosinas, Snacks.
   readonly categoriasBase = CATEGORIAS_CANDY;
 
   productos = signal<ProductoCandy[]>([]);
   combos = signal<Combo[]>([]);
+  // Producto o combo que se está editando (null = se está creando uno nuevo).
   productoEditando = signal<ProductoCandy | null>(null);
   comboEditando = signal<Combo | null>(null);
 
+  // Junta las categorías fijas con las que inventó el admin, sin repetir (Set).
   categorias = computed(() => [...new Set([...this.categoriasBase, ...this.productos().map((p) => p.categoria).filter(Boolean)])]);
+  // Agrupa los productos por categoría y saca las categorías vacías.
   porCategoria = computed(() =>
     this.categorias()
       .map((c) => ({ categoria: c, productos: this.productos().filter((p) => p.categoria === c) }))
       .filter((g) => g.productos.length),
   );
 
+  // Formulario reactivo de producto con validaciones (nombre obligatorio, precio mínimo 1).
   formProducto = this.fb.group({
     nombre: ['', Validators.required],
     descripcion: [''],
@@ -41,6 +47,7 @@ export class AdminCandyComponent {
     imagen_url: [''],
   });
 
+  // Formulario reactivo de combo.
   formCombo = this.fb.group({
     nombre: ['', Validators.required],
     incluye: ['Entrada + Pochoclo grande + Gaseosa grande', Validators.required],
@@ -53,6 +60,7 @@ export class AdminCandyComponent {
     this.cargar();
   }
 
+  // Trae productos y combos (incluidos los ocultos) en paralelo.
   async cargar() {
     try {
       const [productos, combos] = await Promise.all([this.srv.obtenerProductos(true), this.srv.obtenerCombos(true)]);
@@ -64,6 +72,7 @@ export class AdminCandyComponent {
   }
 
   // --------------------------------------------------------- Productos
+  // Pasa los datos del producto al formulario con setValue.
   editarProducto(p: ProductoCandy) {
     this.productoEditando.set(p);
     this.formProducto.setValue({
@@ -75,12 +84,15 @@ export class AdminCandyComponent {
     });
   }
 
+  // Deja el formulario vacío para crear uno nuevo.
   nuevoProducto() {
     this.productoEditando.set(null);
     this.formProducto.reset();
   }
 
+  //lo crea o lo actualiza
   async guardarProducto() {
+    // Si falta algo, marca todos los campos como tocados para que se vean los errores.
     if (this.formProducto.invalid) {
       this.formProducto.markAllAsTouched();
       return;
@@ -95,6 +107,7 @@ export class AdminCandyComponent {
     }
   }
 
+  // Muestra u oculta el producto (cambia "activo").
   async alternarProducto(p: ProductoCandy) {
     try {
       await this.srv.cambiarVisibilidad(p, p.activo === false);
@@ -105,6 +118,7 @@ export class AdminCandyComponent {
   }
 
   // ------------------------------------------------------------ Combos
+  // Mismo patrón que productos: editar, nuevo, guardar y alternar.
   editarCombo(c: Combo) {
     this.comboEditando.set(c);
     this.formCombo.setValue({

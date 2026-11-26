@@ -11,6 +11,7 @@ export class CandyService {
   private sb = inject(SupabaseService).client;
   private actividad = inject(ActividadService);
 
+  // Trae los productos ordenados por categoría y nombre; sin los ocultos, salvo para el admin.
   async obtenerProductos(incluirOcultos = false): Promise<ProductoCandy[]> {
     let consulta = this.sb.from('candy_bar').select('*').order('categoria').order('nombre');
     if (!incluirOcultos) consulta = consulta.or('activo.eq.true,activo.is.null');
@@ -19,6 +20,7 @@ export class CandyService {
     return (data ?? []).map((p) => ({ ...p, precio: Number(p.precio) }));
   }
 
+  // Crea o edita un producto. Si cambió el precio, el log lo registra como "Modificó precio".
   async guardarProducto(producto: ProductoCandy) {
     const datos = {
       nombre: producto.nombre,
@@ -45,6 +47,7 @@ export class CandyService {
     }
   }
 
+  // Muestra u oculta el producto (no lo borra, así no se pierden compras viejas que lo incluyen).
   async cambiarVisibilidad(producto: ProductoCandy, activo: boolean) {
     const { error } = await this.sb.from('candy_bar').update({ activo }).eq('id', producto.id);
     if (error) throw error;
@@ -53,6 +56,7 @@ export class CandyService {
 
   // ----------------------------------------------------------------- Combos
 
+  // Trae los combos ordenados por precio. Si falla la lectura devuelve lista vacía para no romper la pantalla.
   async obtenerCombos(incluirOcultos = false): Promise<Combo[]> {
     let consulta = this.sb.from('combos').select('*').order('precio');
     if (!incluirOcultos) consulta = consulta.eq('activo', true);
@@ -64,6 +68,7 @@ export class CandyService {
     return (data ?? []).map((c) => ({ ...c, precio: Number(c.precio) }));
   }
 
+  // Crea o edita un combo (mismo patrón que guardarProducto).
   async guardarCombo(combo: Combo) {
     const datos = {
       nombre: combo.nombre,
@@ -88,6 +93,7 @@ export class CandyService {
     }
   }
 
+  // Muestra u oculta un combo.
   async cambiarVisibilidadCombo(combo: Combo, activo: boolean) {
     const { error } = await this.sb.from('combos').update({ activo }).eq('id', combo.id);
     if (error) throw error;

@@ -2,7 +2,7 @@
 
 Sistema de venta de entradas y candy bar para un complejo de cines. Hecho con **Angular 22** y **Supabase** como trabajo práctico 1 de Programación IV (UTN FRA).
 
-- Resumen de requerimientos del cliente: [`docs/REQUERIMIENTOS.md`](docs/REQUERIMIENTOS.md)
+- Resumen de requerimientos del cliente: [`Requerimientos/CineWidi_Requerimientos.pdf`](Requerimientos/CineWidi_Requerimientos.pdf)
 - Migración de base de datos: [`supabase/migracion_tp.sql`](supabase/migracion_tp.sql)
 
 ## Puesta en marcha
@@ -16,6 +16,7 @@ npm run build        # genera dist/cine-app/browser (con service worker)
 ### Base de datos
 
 1. En Supabase → **SQL Editor** → pegar y ejecutar `supabase/migracion_tp.sql`. Es idempotente: agrega columnas y tablas nuevas sin borrar datos.
+   Después, ejecutar `supabase/migracion_rpp_final.sql` (pedido del 10/03: propuestas, roles configurables, lista de espera y cancelación de funciones).
 2. Crear las cuentas desde la app ("Crear cuenta") y darles rol:
    ```sql
    update usuarios set rol = 'admin'    where email = 'admin@cineapp.com';

@@ -1,13 +1,18 @@
 <div class="sala">
+  <!-- La pantalla del cine arriba, como referencia. -->
   <div class="pantalla" aria-hidden="true"><span>Pantalla</span></div>
 
   <div class="plano" role="group" aria-label="Plano de butacas">
+    <!-- Una fila por letra; J y R llevan más espacio arriba para separar las zonas. -->
     @for (fila of plano(); track fila.letra) {
       <div class="fila" [class.separada]="fila.letra === 'J' || fila.letra === 'R'">
         <span class="letra">{{ fila.letra }}</span>
+        <!-- Los 3 bloques de la fila (4, 20 y 4). -->
         @for (bloque of fila.bloques; track $index) {
           <div class="bloque">
             @for (a of bloque; track $index) {
+              <!-- Si hay butaca se dibuja un botón con clases según tipo (estandar/adaptada/vip) y estado; -->
+              <!-- si es null se deja un hueco (espacio para silla de ruedas). -->
               @if (a) {
                 <button
                   type="button"
@@ -33,6 +38,7 @@
   </div>
 </div>
 
+<!-- Leyenda de colores. -->
 <ul class="leyenda">
   <li><span class="muestra estandar libre"></span>Libre</li>
   <li><span class="muestra estandar mia"></span>{{ modo() === 'admin' ? 'Fuera de servicio' : 'Tu elección' }}</li>

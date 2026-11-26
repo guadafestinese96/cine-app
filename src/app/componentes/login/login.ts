@@ -17,14 +17,18 @@ export class LoginComponent {
   /** Ruta a la que volver después de ingresar (la agregan los guards) */
   volver = input<string>();
 
+  // enviando deshabilita el botón mientras se espera la respuesta; error muestra el mensaje.
   enviando = signal(false);
   error = signal('');
 
+  // Formulario reactivo con validaciones: mail obligatorio y con formato válido, contraseña obligatoria.
   form = inject(FormBuilder).nonNullable.group({
     email: ['', [Validators.required, Validators.email]],
     password: ['', Validators.required],
   });
 
+  // Si el formulario es válido inicia sesión y redirige: a "volver" si vino de un guard,
+  // o a la ruta inicial de su rol (admin → /admin, empleado → /validar).
   async ingresar() {
     if (this.form.invalid) {
       this.form.markAllAsTouched();

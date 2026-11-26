@@ -12,6 +12,8 @@ import { EstrellasComponent } from '../compartidos/estrellas/estrellas';
 import { Funcion, GENEROS, Pelicula } from '../../core/modelos';
 import { edadMinima, errorLegible, normalizarGeneros, parsearFechaLocal } from '../../core/utilidades';
 
+// Película con datos extra para la cartelera: géneros normalizados, puntaje,
+// entradas vendidas y la próxima función (si tiene).
 interface PeliculaCartel extends Pelicula {
   generos: string[];
   puntaje: Puntaje | null;
@@ -33,11 +35,13 @@ export class CatalogoComponent {
   private notificaciones = inject(NotificacionesService);
   private config = inject(ConfiguracionService);
 
+  // Estado de la pantalla: cargando, error, películas y alertas ya pedidas por el usuario.
   cargando = signal(true);
   error = signal('');
   peliculas = signal<PeliculaCartel[]>([]);
   alertas = signal<number[]>([]);
 
+  // Filtros del buscador: texto y géneros elegidos (pueden ser varios).
   busqueda = signal('');
   generosElegidos = signal<string[]>([]);
   readonly generos = GENEROS;
@@ -50,8 +54,11 @@ export class CatalogoComponent {
       .slice(0, 3),
   );
 
+  // Solo las que ya se estrenaron (o no tienen fecha de estreno).
   enCartelera = computed(() => this.peliculas().filter((p) => this.peliculasSrv.estadoVenta(p) === 'cartelera'));
 
+  // Buscador (pedido del 16/01): coincide el texto en título o sinopsis, sin importar tildes,
+  // y tiene AL MENOS UNO de los géneros elegidos.
   filtradas = computed(() => {
     const texto = this.normalizar(this.busqueda());
     const generos = this.generosElegidos();
@@ -70,6 +77,7 @@ export class CatalogoComponent {
     return [...conocidos, ...otros];
   });
 
+  // Sección Próximamente: películas en preventa o por estrenar, ordenadas por fecha de estreno.
   proximamente = computed(() =>
     this.peliculas()
       .filter((p) => ['preventa', 'proximamente'].includes(this.peliculasSrv.estadoVenta(p)))
@@ -80,6 +88,8 @@ export class CatalogoComponent {
     this.cargar();
   }
 
+  // Trae en paralelo películas, funciones futuras, puntajes y ventas,
+  // y los junta en un objeto PeliculaCartel por película.
   async cargar() {
     this.cargando.set(true);
     try {
@@ -99,6 +109,7 @@ export class CatalogoComponent {
           proximaFuncion: funciones.find((f) => Number(f.pelicula_id) === p.id) ?? null,
         })),
       );
+      // Si hay sesión, trae en qué películas ya pidió aviso (para mostrar "Te avisamos").
       const u = this.auth.usuarioActual();
       if (u) this.alertas.set(await this.peliculasSrv.alertasDeUsuario(u.email));
     } catch (e) {
@@ -108,15 +119,18 @@ export class CatalogoComponent {
     }
   }
 
+  // Agrega o saca un género del filtro.
   alternarGenero(g: string) {
     this.generosElegidos.update((lista) => (lista.includes(g) ? lista.filter((x) => x !== g) : [...lista, g]));
   }
 
+  // Borra el texto y los géneros elegidos.
   limpiarFiltros() {
     this.busqueda.set('');
     this.generosElegidos.set([]);
   }
 
+  // Ayudas para el template: estado de preventa, fecha de apertura, fecha de estreno y si tiene restricción de edad.
   esPreventa(p: Pelicula) {
     return this.peliculasSrv.estadoVenta(p) === 'preventa';
   }
@@ -133,6 +147,7 @@ export class CatalogoComponent {
     return edadMinima(p.clasificacion) > 0;
   }
 
+  // Botón "Avisarme": guarda la alerta y pide permiso para notificaciones. Requiere sesión.
   async avisarme(p: Pelicula) {
     const u = this.auth.usuarioActual();
     if (!u) {
@@ -149,6 +164,7 @@ export class CatalogoComponent {
     }
   }
 
+  // Saca tildes y pasa a minúsculas ("Acción" → "accion") para comparar textos.
   private normalizar(t: string): string {
     return t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
   }

@@ -15,12 +15,14 @@ export class CuponesService {
   private sb = inject(SupabaseService).client;
   private actividad = inject(ActividadService);
 
+  // Trae todos los cupones (para el admin).
   async listar(): Promise<Cupon[]> {
     const { data, error } = await this.sb.from('cupones').select('*').order('id');
     if (error) throw error;
     return (data ?? []).map((c) => ({ ...c, porcentaje: Number(c.porcentaje) }));
   }
 
+  // Crea o edita un cupón. El código se guarda en mayúsculas.
   async guardar(cupon: Cupon) {
     const datos = {
       codigo: cupon.codigo.trim().toUpperCase(),
@@ -33,15 +35,18 @@ export class CuponesService {
       const { data: anterior } = await this.sb.from('cupones').select('porcentaje').eq('id', cupon.id).maybeSingle();
       const { error } = await this.sb.from('cupones').update(datos).eq('id', cupon.id);
       if (error) throw error;
+      // Si cambió el porcentaje, el log lo muestra: (20% → 25%).
       const cambio = anterior && Number(anterior.porcentaje) !== datos.porcentaje ? ` (${anterior.porcentaje}% → ${datos.porcentaje}%)` : '';
       await this.actividad.registrar('Editó cupón', `${datos.codigo}${cambio}`);
     } else {
       const { error } = await this.sb.from('cupones').insert([datos]);
+      // 23505 = ya existe otro cupón con ese código (columna unique).
       if (error) throw new Error(error.code === '23505' ? 'Ya existe un cupón con ese código.' : error.message);
       await this.actividad.registrar('Creó cupón', `${datos.codigo} ${datos.porcentaje}% (${datos.tipo})`);
     }
   }
 
+  // true si el usuario todavía no tiene ninguna compra (cuenta filas sin traerlas: head: true).
   async esPrimeraCompra(usuarioId: string): Promise<boolean> {
     const { count } = await this.sb
       .from('compras')
@@ -59,6 +64,7 @@ export class CuponesService {
     return (await this.esPrimeraCompra(usuario.id)) ? { ...cupon, porcentaje: Number(cupon.porcentaje) } : null;
   }
 
+  // Valida un cupón escrito por el usuario: que exista, esté activo y le corresponda.
   async validar(codigo: string, usuario: Usuario | null): Promise<Cupon> {
     const limpio = codigo.trim().toUpperCase();
     if (!usuario) throw new Error('Los cupones son un beneficio para usuarios registrados. Iniciá sesión para usarlos.');
@@ -67,6 +73,7 @@ export class CuponesService {
     if (!data || !data.activo) throw new Error(`El cupón ${limpio} no existe o ya no está vigente.`);
     const cupon: Cupon = { ...data, porcentaje: Number(data.porcentaje) };
 
+    // Cupón de mayores de 50: calcula la edad con la fecha de nacimiento.
     if (cupon.tipo === 'mayores_50') {
       const edad = calcularEdad(usuario.fecha_nacimiento);
       if (edad === null) throw new Error('Para este cupón necesitamos tu fecha de nacimiento. Cargala en tu perfil.');

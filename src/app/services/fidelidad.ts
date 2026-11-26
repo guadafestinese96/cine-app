@@ -15,6 +15,7 @@ export class FidelidadService {
   private actividad = inject(ActividadService);
   private auth = inject(AuthService);
 
+  // Lista las recompensas ordenadas por costo en puntos.
   async recompensas(incluirInactivas = false): Promise<Recompensa[]> {
     let consulta = this.sb.from('recompensas').select('*').order('puntos');
     if (!incluirInactivas) consulta = consulta.eq('activa', true);
@@ -23,6 +24,7 @@ export class FidelidadService {
     return data ?? [];
   }
 
+  // Crea o edita una recompensa; si cambió el costo, el log lo muestra.
   async guardarRecompensa(r: Recompensa) {
     const datos = { nombre: r.nombre, tipo: r.tipo, puntos: Number(r.puntos), activa: r.activa };
     if (r.id) {
@@ -42,15 +44,19 @@ export class FidelidadService {
   async canjear(recompensa: Recompensa): Promise<string> {
     const usuario = this.auth.usuarioActual();
     if (!usuario) throw new Error('Iniciá sesión para canjear puntos.');
+    // supabase.rpc llama a la función SQL canjear_recompensa (está en la migración):
+    // resta los puntos solo si alcanzan y crea el canje, todo en una sola operación.
     const { data, error } = await this.sb.rpc('canjear_recompensa', {
       p_usuario: usuario.id,
       p_recompensa: recompensa.id,
     });
     if (error) throw new Error(error.message);
+    // Vuelve a leer el perfil para mostrar los puntos actualizados.
     await this.auth.refrescar();
     return data as string;
   }
 
+  // Historial de canjes del usuario logueado (para el perfil).
   async misCanjes(): Promise<Canje[]> {
     const usuario = this.auth.usuarioActual();
     if (!usuario) return [];
@@ -68,6 +74,7 @@ export class FidelidadService {
     return (await this.misCanjes()).filter((c) => c.tipo === 'entrada' && !c.usado);
   }
 
+  // Marca un canje como usado. El .eq("usado", false) hace que solo funcione una vez.
   async marcarUsado(codigo: string) {
     const { data, error } = await this.sb
       .from('canjes')

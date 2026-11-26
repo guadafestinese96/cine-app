@@ -6,6 +6,8 @@ import { Sala } from '../../../core/modelos';
 import { errorLegible } from '../../../core/utilidades';
 
 /** Salas y distribución de butacas: se pueden marcar butacas fuera de servicio por sala. */
+// Template inline: lista de salas a la izquierda y, al elegir una, su mapa de butacas
+// (el mismo componente mapa-butacas del cliente, pero en modo "admin").
 @Component({
   selector: 'app-admin-salas',
   imports: [MapaButacasComponent],
@@ -62,11 +64,13 @@ export class AdminSalasComponent {
   salaSrv = inject(SalaService);
   private avisos = inject(AvisosService);
 
+  // Salas, sala elegida, butacas bloqueadas de la sala elegida (Set de ids) y nombre para crear una nueva.
   salas = signal<Sala[]>([]);
   elegida = signal<Sala | null>(null);
   bloqueadas = signal<Set<string>>(new Set());
   nombreNueva = signal('');
 
+  // true si las butacas marcadas son distintas a las guardadas (habilita el botón Guardar).
   cambios = computed(() => {
     const original = new Set(this.elegida()?.butacas_bloqueadas ?? []);
     const actual = this.bloqueadas();
@@ -77,6 +81,7 @@ export class AdminSalasComponent {
     this.cargar();
   }
 
+  // Trae todas las salas (también las inactivas).
   async cargar() {
     try {
       this.salas.set(await this.salaSrv.listar());
@@ -85,17 +90,21 @@ export class AdminSalasComponent {
     }
   }
 
+  // Abre una sala y copia sus butacas bloqueadas para editarlas.
   elegir(s: Sala) {
     this.elegida.set(s);
     this.bloqueadas.set(new Set(s.butacas_bloqueadas ?? []));
   }
 
+  // Al tocar una butaca en el mapa: si estaba bloqueada la habilita, si no la bloquea.
+  // Se crea un Set nuevo para que el signal detecte el cambio.
   alternarButaca(a: Asiento) {
     const nuevo = new Set(this.bloqueadas());
     nuevo.has(a.id) ? nuevo.delete(a.id) : nuevo.add(a.id);
     this.bloqueadas.set(nuevo);
   }
 
+  // Guarda la lista ordenada de butacas fuera de servicio y actualiza la sala en pantalla.
   async guardarBloqueos() {
     const s = this.elegida();
     if (!s) return;
@@ -111,6 +120,7 @@ export class AdminSalasComponent {
     }
   }
 
+  // Activa o desactiva la sala (las inactivas no reciben funciones nuevas).
   async alternar(s: Sala) {
     try {
       await this.salaSrv.guardar({ ...s, activa: s.activa === false });
@@ -120,6 +130,7 @@ export class AdminSalasComponent {
     }
   }
 
+  // Crea una sala nueva con el nombre escrito.
   async crear() {
     try {
       await this.salaSrv.guardar({ nombre: this.nombreNueva().trim() });

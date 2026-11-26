@@ -4,9 +4,11 @@ import { AuthService } from './auth';
 import { ButacasService } from './butacas';
 import { FidelidadService } from './fidelidad';
 import { ActividadService } from './actividad';
+import { ListaEsperaService } from './lista-espera';
 import { ButacaElegida, Compra, Funcion, ItemCarrito } from '../core/modelos';
 import { formatearFuncion, generarCodigo, inicioDelDia, parsearFechaLocal, sumarMinutos } from '../core/utilidades';
 
+// El carrito: función elegida, butacas, productos y combos.
 export interface CompraEnCurso {
   funcionId: number | null;
   butacas: ButacaElegida[];
@@ -14,6 +16,7 @@ export interface CompraEnCurso {
   combos: ItemCarrito[];
 }
 
+// Datos que necesita calcularTotales además del carrito (precios, cupón, crédito, etc.).
 export interface OpcionesTotales {
   precioEstandar: number;
   porcentajeCupon: number;
@@ -23,6 +26,7 @@ export interface OpcionesTotales {
   registrado: boolean;
 }
 
+// Resultado del cálculo: cada parte del precio por separado, para mostrarlo en el resumen.
 export interface Totales {
   entradas: number;
   combos: number;
@@ -36,6 +40,7 @@ export interface Totales {
   puntos: number;
 }
 
+// Respuesta al escanear un QR: si es válido, un título, un detalle y la compra encontrada.
 export interface ResultadoValidacion {
   valido: boolean;
   titulo: string;
@@ -43,6 +48,7 @@ export interface ResultadoValidacion {
   compra?: Compra;
 }
 
+// Clave del carrito en sessionStorage, carrito vacío y límite de cancelación (2 horas).
 const CLAVE_CARRITO = 'cinewidi_compra_en_curso';
 const VACIA: CompraEnCurso = { funcionId: null, butacas: [], productos: [], combos: [] };
 export const HORAS_LIMITE_CANCELACION = 2;
@@ -58,13 +64,17 @@ export class ComprasService {
   private butacasSrv = inject(ButacasService);
   private fidelidad = inject(FidelidadService);
   private actividad = inject(ActividadService);
+  private listaEspera = inject(ListaEsperaService);
 
+  // Carrito en un signal; arranca con lo guardado en sessionStorage (sobrevive a un F5).
   readonly enCurso = signal<CompraEnCurso>(this.leerCarrito());
+  // Cantidad de entradas y de combos (se recalculan solos).
   readonly cantidadEntradas = computed(() => this.enCurso().butacas.length);
   readonly cantidadCombos = computed(() => this.enCurso().combos.reduce((t, c) => t + c.cantidad, 0));
 
   // ------------------------------------------------------------- Carrito
 
+  // Lee el carrito guardado; si no hay o falla, empieza vacío.
   private leerCarrito(): CompraEnCurso {
     try {
       const guardado = sessionStorage.getItem(CLAVE_CARRITO);
@@ -74,6 +84,7 @@ export class ComprasService {
     }
   }
 
+  // Único lugar donde se modifica el carrito: aplica el cambio, actualiza el signal y lo guarda.
   private actualizar(cambio: (c: CompraEnCurso) => CompraEnCurso) {
     const nuevo = cambio(this.enCurso());
     this.enCurso.set(nuevo);
@@ -84,10 +95,12 @@ export class ComprasService {
     }
   }
 
+  // Si se entra a otra función, se empieza un carrito nuevo.
   iniciar(funcionId: number) {
     if (this.enCurso().funcionId !== funcionId) this.actualizar(() => ({ ...VACIA, funcionId }));
   }
 
+  // Guarda las butacas elegidas en la sala.
   definirButacas(butacas: ButacaElegida[]) {
     this.actualizar((c) => ({
       ...c,
@@ -97,6 +110,7 @@ export class ComprasService {
     }));
   }
 
+  // Si hay más combos que entradas, recorta las cantidades hasta igualar.
   private recortarCombos(combos: ItemCarrito[], maximo: number): ItemCarrito[] {
     let restante = maximo;
     return combos
@@ -108,6 +122,7 @@ export class ComprasService {
       .filter((c) => c.cantidad > 0);
   }
 
+  // Suma o resta (delta) unidades de un producto o combo. Los combos no pueden superar las entradas.
   cambiarCantidad(lista: 'productos' | 'combos', item: Omit<ItemCarrito, 'cantidad'>, delta: number) {
     this.actualizar((c) => {
       const items = [...c[lista]];
@@ -125,10 +140,12 @@ export class ComprasService {
     });
   }
 
+  // Cantidad actual de un ítem en el carrito (para mostrar el número en los botones + / −).
   cantidadDe(lista: 'productos' | 'combos', id: number | undefined): number {
     return this.enCurso()[lista].find((x) => x.id === id)?.cantidad ?? 0;
   }
 
+  // Vacía el carrito (después de pagar).
   limpiar() {
     this.actualizar(() => VACIA);
   }
@@ -144,13 +161,18 @@ export class ComprasService {
    * - Los puntos se calculan sobre lo pagado con dinero: $1 = 1 punto.
    */
   calcularTotales(c: CompraEnCurso, o: OpcionesTotales): Totales {
+    // Entradas: suma de precios de butacas menos una entrada estándar por cada combo
+    // (el combo ya incluye la entrada). El recargo VIP no se pierde.
     const cantidadCombos = c.combos.reduce((t, x) => t + x.cantidad, 0);
     const entradasBrutas = c.butacas.reduce((t, b) => t + Number(b.precio), 0);
     const entradas = Math.max(0, entradasBrutas - cantidadCombos * o.precioEstandar);
+    // Total de combos y de productos (precio × cantidad).
     const combos = c.combos.reduce((t, x) => t + x.precio * x.cantidad, 0);
     const productos = c.productos.reduce((t, x) => t + x.precio * x.cantidad, 0);
+    // El canje de entrada gratis solo aplica si queda alguna entrada sin combo.
     const quedanEntradasSinCombo = c.butacas.length > cantidadCombos;
     const descuentoCanje = o.usarCanjeEntrada && quedanEntradasSinCombo ? Math.min(o.precioEstandar, entradas) : 0;
+    // Subtotal → cupón (%) → total → crédito → lo que se paga con dinero.
     const subtotal = entradas + combos + productos - descuentoCanje;
     const descuentoCupon = Math.round((subtotal * o.porcentajeCupon) / 100);
     const total = subtotal - descuentoCupon;
@@ -172,6 +194,7 @@ export class ComprasService {
 
   // -------------------------------------------------------------- Pago
 
+  // Confirma la compra (botón "Pagar"). El pago es simulado: no hay pasarela real.
   async confirmar(params: {
     funcion: Funcion;
     totales: Totales;
@@ -183,6 +206,7 @@ export class ComprasService {
   }): Promise<string> {
     const c = this.enCurso();
     const usuario = this.auth.usuarioActual();
+    // Código único de la compra: es lo que va dentro del QR.
     const codigo = generarCodigo('CW');
 
     // 1. Las butacas reservadas pasan a vendidas (si alguna venció, se corta acá)
@@ -211,6 +235,7 @@ export class ComprasService {
       estado: 'pagada',
     };
     const { error } = await this.sb.from('compras').insert([compra]);
+    // Si no se pudo guardar la compra, se liberan las butacas para no dejarlas trabadas.
     if (error) {
       await this.butacasSrv.liberarDeCompra(codigo).catch(() => undefined);
       throw error;
@@ -230,20 +255,26 @@ export class ComprasService {
     // 4. Canje de entrada gratis consumido
     if (compra.canje_codigo) await this.fidelidad.marcarUsado(compra.canje_codigo).catch(() => undefined);
 
+    // 5. Si compró con el turno de la lista de espera, ese lugar queda como "compró"
+    if (usuario) await this.listaEspera.marcarCompra(params.funcion.id).catch(() => undefined);
+
     this.limpiar();
     return codigo;
   }
 
   // ------------------------------------------------------------- Consultas
 
+  // Trae cada compra con su función, película y sala (join).
   private readonly seleccion = '*, funciones(*, peliculas(*), salas(*))';
 
+  // Busca una compra por su código (ticket y validador de QR).
   async obtenerPorCodigo(codigo: string): Promise<Compra | null> {
     const { data, error } = await this.sb.from('compras').select(this.seleccion).eq('codigo', codigo).maybeSingle();
     if (error) throw error;
     return data as Compra | null;
   }
 
+  // Compras del usuario logueado, de la más nueva a la más vieja (perfil).
   async misCompras(): Promise<Compra[]> {
     const usuario = this.auth.usuarioActual();
     if (!usuario) return [];
@@ -258,6 +289,7 @@ export class ComprasService {
 
   // ---------------------------------------------------------- Cancelación
 
+  // Se puede cancelar si está pagada, no se usó, se hizo con cuenta y faltan 2 horas o más.
   puedeCancelar(compra: Compra): boolean {
     if (compra.estado !== 'pagada' || compra.entrada_validada_at || !compra.usuario_id) return false;
     const inicio = parsearFechaLocal(compra.funciones?.fecha_hora ?? '').getTime();
@@ -274,6 +306,7 @@ export class ComprasService {
     }
     const { data, error } = await this.sb
       .from('compras')
+      // El .eq("estado","pagada") evita cancelar dos veces la misma compra.
       .update({ estado: 'cancelada', cancelada_at: new Date().toISOString() })
       .eq('codigo', compra.codigo)
       .eq('estado', 'pagada')
@@ -281,7 +314,10 @@ export class ComprasService {
     if (error) throw error;
     if (!data?.length) throw new Error('La compra ya estaba cancelada.');
 
-    await this.butacasSrv.liberarDeCompra(compra.codigo);
+    // Libera las butacas. Si hay gente en la lista de espera de esa función, la función SQL
+    // se las reserva al primero de la fila por 15 minutos y le manda una notificación.
+    await this.butacasSrv.liberarCancelada(compra.codigo);
+    // Devuelve como crédito todo lo abonado y descuenta los puntos que dio la compra (función SQL ajustar_saldo).
     const credito = Number(compra.total_pagado) + Number(compra.credito_usado);
     const { data: saldo } = await this.sb.rpc('ajustar_saldo', {
       p_usuario: compra.usuario_id,
@@ -304,9 +340,11 @@ export class ComprasService {
    * Son dos sellos independientes sobre el mismo QR.
    */
   async validar(codigoLeido: string, sector: 'entrada' | 'candy'): Promise<ResultadoValidacion> {
+    // Limpia lo leído (espacios, minúsculas si se tipeó a mano).
     const codigo = codigoLeido.trim().toUpperCase();
     if (!codigo) return { valido: false, titulo: 'Código vacío', detalle: 'Escaneá el QR o escribí el código.' };
 
+    // Los códigos de canje de puntos tienen su propia validación.
     if (codigo.startsWith('CANJE-')) return this.validarCanje(codigo, sector);
 
     const compra = await this.obtenerPorCodigo(codigo);
@@ -316,6 +354,7 @@ export class ComprasService {
     }
 
     const ahora = new Date();
+    // Puerta de la sala: no usada, que sea para hoy y que la función no haya terminado.
     if (sector === 'entrada') {
       if (compra.entrada_validada_at) {
         return {
@@ -336,6 +375,7 @@ export class ComprasService {
       return this.sellar(compra, 'entrada_validada_at', 'Validó QR de entrada', 'Entrada válida');
     }
 
+    // Candy bar: que la compra tenga candy y que no se haya entregado antes.
     if (!compra.productos?.length && !compra.combos?.length) {
       return { valido: false, titulo: 'Sin candy', detalle: 'Esta compra no incluye productos del candy bar.', compra };
     }
@@ -350,6 +390,8 @@ export class ComprasService {
     return this.sellar(compra, 'candy_entregado_at', 'Validó QR de candy bar', 'Entregar candy');
   }
 
+  // Pone la fecha/hora en el campo del sello. ".is(campo, null)" = solo si estaba vacío:
+  // si dos puestos escanean a la vez, solo uno logra actualizar.
   private async sellar(
     compra: Compra,
     campo: 'entrada_validada_at' | 'candy_entregado_at',
@@ -375,6 +417,8 @@ export class ComprasService {
     return { valido: true, titulo, detalle: 'El QR quedó sellado y no se puede volver a usar para esto.', compra: sellada };
   }
 
+  // Canje de puntos (CANJE-XXXX): los de entrada se usan en el pago online;
+  // los de producto se entregan en el candy bar una sola vez.
   private async validarCanje(codigo: string, sector: 'entrada' | 'candy'): Promise<ResultadoValidacion> {
     const { data: canje } = await this.sb.from('canjes').select('*').eq('codigo', codigo).maybeSingle();
     if (!canje) return { valido: false, titulo: 'Canje inexistente', detalle: `No existe el canje ${codigo}.` };

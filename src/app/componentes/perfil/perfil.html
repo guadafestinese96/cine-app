@@ -1,5 +1,6 @@
 <div class="contenedor pagina">
   @if (auth.usuarioActual(); as u) {
+    <!-- Datos del usuario con sus puntos y crédito. -->
     <header class="cabecera">
       <div>
         <h1>{{ u.nombre }} {{ u.apellido }}</h1>
@@ -18,10 +19,13 @@
     </header>
   }
 
+  <!-- Pestañas: cada botón cambia el query param ?seccion=. -->
   <div class="pestanas" role="tablist">
     <button role="tab" [attr.aria-selected]="activa() === 'entradas'" (click)="irA('entradas')">Mis entradas</button>
     <button role="tab" [attr.aria-selected]="activa() === 'peliculas'" (click)="irA('peliculas')">Mis películas</button>
     <button role="tab" [attr.aria-selected]="activa() === 'puntos'" (click)="irA('puntos')">Puntos y canjes</button>
+    <button role="tab" [attr.aria-selected]="activa() === 'espera'" (click)="irA('espera')">Listas de espera</button>
+    <button role="tab" [attr.aria-selected]="activa() === 'avisos'" (click)="irA('avisos')">Avisos</button>
   </div>
 
   @if (cargando()) {
@@ -29,6 +33,7 @@
   } @else {
     @switch (activa()) {
       @case ('entradas') {
+        <!-- Mis entradas: próximas funciones con acceso al QR y botón para cancelar. -->
         <section aria-label="Próximas funciones">
           <h2 class="subtitulo">Próximas</h2>
           @for (c of proximas(); track c.codigo) {
@@ -41,6 +46,7 @@
               </div>
               <div class="fila-acciones">
                 <a [routerLink]="['/ticket', c.codigo]" class="boton chico">Ver QR</a>
+                <!-- Cancelar en dos pasos: primero pide confirmación mostrando cuánto crédito se devuelve. -->
                 @if (comprasSrv.puedeCancelar(c)) {
                   @if (confirmando() === c.codigo) {
                     <div class="confirmar">
@@ -64,6 +70,7 @@
           }
         </section>
 
+        <!-- Compras pasadas y canceladas en tabla. -->
         @if (anteriores().length) {
           <section aria-label="Compras anteriores" class="anteriores">
             <h2 class="subtitulo">Anteriores y canceladas</h2>
@@ -77,9 +84,22 @@
                     <tr>
                       <td>{{ c.funciones?.peliculas?.nombre }}</td>
                       <td>{{ funcionTexto(c) }}</td>
-                      <td>{{ c.estado === 'cancelada' ? 'Cancelada (crédito $' + reintegro(c) + ')' : 'Vista' }}</td>
+                      <td>
+                        <!-- Si la canceló el cine (pedido del 10/03) se ofrece reubicarse en otra función con el crédito. -->
+                        @if (c.cancelada_por_cine) {
+                          Cancelada por el cine (crédito ${{ reintegro(c) }})
+                        } @else {
+                          {{ c.estado === 'cancelada' ? 'Cancelada (crédito $' + reintegro(c) + ')' : 'Vista' }}
+                        }
+                      </td>
                       <td class="num">${{ c.total_pagado }}</td>
-                      <td><a [routerLink]="['/ticket', c.codigo]">Detalle</a></td>
+                      <td>
+                        @if (c.cancelada_por_cine && c.funciones?.peliculas) {
+                          <a [routerLink]="['/pelicula', c.funciones?.peliculas?.id]">Elegir otra función</a>
+                        } @else {
+                          <a [routerLink]="['/ticket', c.codigo]">Detalle</a>
+                        }
+                      </td>
                     </tr>
                   }
                 </tbody>
@@ -89,6 +109,7 @@
         }
       }
       @case ('peliculas') {
+        <!-- Mis películas (pedido del 08/03): pósters de lo que vio, fecha y su calificación editable. -->
         @if (peliculasVistas().length) {
           <div class="galeria">
             @for (p of peliculasVistas(); track p.peliculaId) {
@@ -106,7 +127,53 @@
           <div class="vacio">Acá vas a ver los pósters de todo lo que viste en CineWidi, con tu calificación.</div>
         }
       }
+      @case ('espera') {
+        <!-- Listas de espera (pedido del 10/03): en qué funciones agotadas estoy anotado/a y en qué puesto. -->
+        <p class="texto-suave bajada">
+          Cuando se liberan butacas en una función agotada, le toca al primero de la fila: le guardamos las butacas
+          {{ minutosTurno }} minutos y, si no compra, pasan al siguiente.
+        </p>
+        @for (l of lugares(); track l.id) {
+          <article class="fila-entrada">
+            <img class="miniatura" [src]="l.funciones?.peliculas?.imagen_url" [respaldo]="l.funciones?.peliculas?.nombre ?? ''" alt="" />
+            <div class="fila-datos">
+              <h3>{{ l.funciones?.peliculas?.nombre }}</h3>
+              <p>{{ funcionDeLugar(l) }} · {{ l.funciones?.salas?.nombre }}</p>
+              <p class="texto-suave">{{ l.cantidad }} {{ l.cantidad === 1 ? 'butaca' : 'butacas' }}</p>
+            </div>
+            <div class="fila-acciones">
+              @if (l.estado === 'turno') {
+                <strong class="turno-texto">¡Es tu turno! Hasta las {{ l.turno_hasta | date: 'HH:mm' }}</strong>
+                <a [routerLink]="['/sala', l.funcion_id]" class="boton chico">Comprar ahora</a>
+              } @else {
+                <span class="puesto">Puesto <strong class="numero">{{ l.posicion }}</strong></span>
+              }
+              <button type="button" class="boton fantasma chico" (click)="salirDeLista(l)">Salir</button>
+            </div>
+          </article>
+        } @empty {
+          <div class="vacio">No estás en ninguna lista de espera. Si una función está agotada, te podés anotar desde la sala.</div>
+        }
+      }
+      @case ('avisos') {
+        <!-- Avisos (notificaciones guardadas): lista de espera, funciones canceladas y propuestas. -->
+        @for (n of notificaciones(); track n.id) {
+          <article class="aviso" [class.nuevo]="!n.leida">
+            <div>
+              <strong>{{ n.titulo }}</strong>
+              <p>{{ n.mensaje }}</p>
+              <span class="texto-suave">{{ n.created_at | date: 'd/M/yyyy HH:mm' }}</span>
+            </div>
+            @if (n.enlace) {
+              <a [routerLink]="n.enlace" class="boton fantasma chico">Ver</a>
+            }
+          </article>
+        } @empty {
+          <div class="vacio">Todavía no tenés avisos.</div>
+        }
+      }
       @case ('puntos') {
+        <!-- Puntos y canjes (pedido del 03/03): recompensas disponibles; el botón se deshabilita si no alcanzan los puntos. -->
         <p class="texto-suave bajada">Sumás 1 punto por cada peso que pagás. Los puntos son personales y no se pueden transferir.</p>
         <div class="recompensas">
           @for (r of recompensas(); track r.id) {
@@ -123,6 +190,7 @@
           }
         </div>
 
+        <!-- Historial de canjes con su código y si ya se usó. -->
         <h2 class="subtitulo">Historial de canjes</h2>
         @if (canjes().length) {
           <div class="tabla-envoltura">

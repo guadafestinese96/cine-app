@@ -23,22 +23,27 @@ export class CandyComponent {
   private config = inject(ConfiguracionService);
   private avisos = inject(AvisosService);
   private router = inject(Router);
+  // Público porque el template usa el carrito directamente.
   compras = inject(ComprasService);
 
+  // Función de la compra, productos, combos y categoría elegida en el filtro.
   cargando = signal(true);
   funcion = signal<Funcion | null>(null);
   productos = signal<ProductoCandy[]>([]);
   combos = signal<Combo[]>([]);
   categoria = signal('Todas');
 
+  // Categorías que existen en los productos (más "Todas") y productos de la categoría elegida.
   categorias = computed(() => ['Todas', ...new Set(this.productos().map((p) => p.categoria || 'Otros'))]);
   productosVisibles = computed(() =>
     this.categoria() === 'Todas' ? this.productos() : this.productos().filter((p) => (p.categoria || 'Otros') === this.categoria()),
   );
 
+  // Precio de entrada general (lo necesita el cálculo de combos) y cuántos combos más se pueden sumar.
   precioEstandar = computed(() => this.peliculasSrv.precioEntrada(this.funcion()?.peliculas, this.funcion()));
   combosDisponibles = computed(() => this.compras.cantidadEntradas() - this.compras.cantidadCombos());
 
+  // Subtotal provisorio sin cupón ni crédito (eso se calcula en el pago).
   totales = computed(() =>
     this.compras.calcularTotales(this.compras.enCurso(), {
       precioEstandar: this.precioEstandar(),
@@ -50,6 +55,7 @@ export class CandyComponent {
     }),
   );
 
+  // Texto de las butacas ("F10, F11") y descripción de la función para el encabezado.
   butacasTexto = computed(() => this.compras.enCurso().butacas.map((b) => b.fila + b.numero).join(', '));
 
   descripcion = computed(() => {
@@ -78,10 +84,12 @@ export class CandyComponent {
     }
   }
 
+  // Botones + / − de productos: cambian la cantidad en el carrito.
   sumarProducto(p: ProductoCandy, delta: number) {
     this.compras.cambiarCantidad('productos', { id: p.id!, nombre: p.nombre, precio: p.precio }, delta);
   }
 
+  // Botones + / − de combos: no se puede tener más combos que butacas.
   sumarCombo(c: Combo, delta: number) {
     if (delta > 0 && this.combosDisponibles() <= 0) {
       this.avisos.mostrar('Cada combo incluye una entrada: ya tenés un combo por cada butaca elegida.');
@@ -90,6 +98,7 @@ export class CandyComponent {
     this.compras.cambiarCantidad('combos', { id: c.id!, nombre: c.nombre, precio: c.precio, incluye: c.incluye }, delta);
   }
 
+  // Pasa al pago.
   continuar() {
     this.router.navigate(['/pago']);
   }

@@ -7,6 +7,7 @@
 
   @if (cargando()) {
     <p class="texto-suave">Calculando tu compra…</p>
+  <!-- Si se entra a /pago sin compra en curso. -->
   } @else if (!compras.cantidadEntradas() || !funcion()) {
     <div class="vacio">
       <p>No hay ninguna compra en curso.</p>
@@ -21,6 +22,7 @@
     <div class="disposicion">
       <div class="columna">
         <!-- Datos del comprador -->
+        <!-- Con cuenta muestra los puntos que va a sumar; sin cuenta pide nombre y mail (compra anónima). -->
         @if (auth.usuarioActual(); as u) {
           <section class="panel">
             <h2>Comprás como {{ u.nombre }} {{ u.apellido }}</h2>
@@ -49,6 +51,7 @@
         }
 
         <!-- Descuentos -->
+        <!-- Cupones, canjes y crédito: solo para usuarios registrados. -->
         @if (auth.usuarioActual()) {
           <section class="panel">
             <h2>Descuentos</h2>
@@ -97,6 +100,7 @@
         }
 
         <!-- Medio de pago -->
+        <!-- Si el crédito o los descuentos cubren todo, no hace falta elegir medio de pago. -->
         @if (totales().aPagar > 0) {
           <section class="panel">
             <h2>Medio de pago</h2>
@@ -109,6 +113,7 @@
           </section>
         }
 
+        <!-- Avisos de adulto acompañante y declaración de edad para compras sin fecha de nacimiento. -->
         @if (esMenor()) {
           <p class="mensaje info">Como sos menor de edad, la entrada va a indicar que tenés que ingresar acompañado/a de un adulto.</p>
         } @else if (minima() > 0 && !pideDeclaracion()) {
@@ -127,6 +132,7 @@
       <aside class="resumen entrada-papel" aria-label="Resumen del pago">
         <div class="resumen-arriba">
           <h2>Resumen</h2>
+          <!-- Detalle de cada parte del precio, en el mismo orden en que se calcula. -->
           <dl class="lineas">
             <div>
               <dt>

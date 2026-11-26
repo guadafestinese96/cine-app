@@ -1,6 +1,7 @@
 <div class="contenedor pagina">
   <header class="encabezado">
     <h1>Validar QR</h1>
+    <!-- Elección del puesto: puerta de sala o candy bar. -->
     <div class="sectores" role="radiogroup" aria-label="Puesto">
       <button type="button" role="radio" [attr.aria-checked]="sector() === 'entrada'" (click)="elegirSector('entrada')">Puerta de sala</button>
       <button type="button" role="radio" [attr.aria-checked]="sector() === 'candy'" (click)="elegirSector('candy')">Candy bar</button>
@@ -9,6 +10,7 @@
 
   <div class="disposicion">
     <section class="panel lector" aria-label="Lector">
+      <!-- Visor de la cámara con una mira, o el botón para encenderla. -->
       @if (camaraActiva()) {
         <div class="visor">
           <video #video playsinline muted></video>
@@ -22,6 +24,7 @@
         <p class="mensaje error">{{ errorCamara() }}</p>
       }
 
+      <!-- Ingreso manual del código. -->
       <form class="manual" (submit)="$event.preventDefault(); validarManual()">
         <label for="codigo" class="etiqueta">¿No lee el QR? Escribí el código impreso</label>
         <div class="manual-fila">
@@ -33,6 +36,7 @@
     </section>
 
     <section class="resultado-zona" aria-live="assertive">
+      <!-- Resultado del último escaneo: verde si es válido, rojo si no, con el motivo y los datos de la compra. -->
       @if (resultado(); as r) {
         <article class="resultado" [class.valido]="r.valido">
           <p class="veredicto">{{ r.valido ? '✓' : '✕' }} {{ r.titulo }}</p>
@@ -63,6 +67,7 @@
         <div class="vacio">Esperando un código para {{ sector() === 'entrada' ? 'la puerta de sala' : 'el candy bar' }}.</div>
       }
 
+      <!-- Historial de los últimos escaneos de esta sesión. -->
       @if (historial().length) {
         <h2 class="subtitulo">Últimos escaneos</h2>
         <ul class="historial">

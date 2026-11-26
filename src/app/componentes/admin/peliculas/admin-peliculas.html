@@ -1,6 +1,11 @@
 <div class="admin-dos">
+  <!-- Formulario reactivo de alta/edición de película. -->
   <form class="panel" [formGroup]="form" (ngSubmit)="guardar()" novalidate>
     <h2 class="admin-titulo">{{ editando() ? 'Editar "' + editando()!.nombre + '"' : 'Nueva película' }}</h2>
+    <!-- Viene de aceptar una propuesta de un cliente (pedido del 10/03). -->
+    @if (desdePropuesta()) {
+      <p class="mensaje info">Cargamos el título y la descripción de la propuesta "{{ desdePropuesta() }}". Completá duración, póster, clasificación y géneros.</p>
+    }
 
     <div class="campo">
       <label for="p-nombre">Título</label>
@@ -16,6 +21,7 @@
         <input id="p-duracion" class="entrada" type="number" inputmode="numeric" formControlName="duracion_minutos" />
       </div>
       <div class="campo">
+        <!-- Clasificación con fichas: al tocar una se escribe su valor en el form. -->
         <span class="etiqueta">Clasificación</span>
         <div class="fichas">
           @for (c of clasificaciones; track c) {
@@ -27,6 +33,7 @@
     </div>
 
     <div class="campo">
+      <!-- Varios géneros por película (pedido del mail del 16/01). -->
       <span class="etiqueta">Géneros (podés elegir varios)</span>
       <div class="fichas">
         @for (g of generos; track g) {
@@ -38,6 +45,7 @@
     <div class="campo">
       <label for="p-imagen">URL del póster</label>
       <input id="p-imagen" class="entrada" formControlName="imagen_url" placeholder="https://…" />
+      <!-- Vista previa del póster apenas se pega la URL. -->
       @if (form.controls.imagen_url.value) {
         <img [src]="form.controls.imagen_url.value" alt="Vista previa del póster" style="width: 90px; aspect-ratio: 2/3; object-fit: cover; border-radius: 4px; margin-top: 6px" />
       }
@@ -45,12 +53,14 @@
 
     <div class="campo">
       <span class="etiqueta">Fecha de estreno (vacía = ya está en cartelera)</span>
+      <!-- Fecha de estreno con el componente propio (funciona como un control de formulario). -->
       <app-campo-fecha formControlName="fecha_estreno" etiqueta="Fecha de estreno" [atajos]="atajosEstreno" />
       @if (form.controls.fecha_estreno.value) {
         <button type="button" class="boton fantasma chico" style="align-self: flex-start" (click)="form.controls.fecha_estreno.setValue('')">Quitar fecha</button>
       }
     </div>
 
+    <!-- Preventa: si se activa, aparece el campo del precio especial. -->
     <label class="casilla campo">
       <input type="checkbox" formControlName="preventa_activa" />
       Abrir preventa 7 días antes del estreno
@@ -71,6 +81,7 @@
     </div>
   </form>
 
+  <!-- Lista de películas con buscador, estado, interruptor Visible/Oculta y botón Editar. -->
   <section>
     <div class="campo">
       <input class="entrada" type="search" placeholder="Buscar película" aria-label="Buscar película"
@@ -78,6 +89,7 @@
     </div>
     @for (p of filtradas(); track p.id) {
       <div class="admin-fila" [class.apagada]="p.activa === false">
+        <!-- [respaldo] es una directiva propia: si la imagen no carga, muestra un póster generado. -->
         <img [src]="p.imagen_url" [respaldo]="p.nombre" alt="" />
         <div class="crece">
           <strong>{{ p.nombre }}</strong>

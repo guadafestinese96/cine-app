@@ -1,18 +1,22 @@
 <div class="contenedor pagina">
   <h1>Administración</h1>
+  <!-- Botones de las pestañas que puede ver este usuario: cada uno llama a ir() con su id. -->
   <div class="pestanas" role="tablist" aria-label="Secciones del panel">
-    @for (s of secciones; track s.id) {
+    @for (s of secciones(); track s.id) {
       <button role="tab" [attr.aria-selected]="activa() === s.id" (click)="ir(s.id)">{{ s.nombre }}</button>
     }
   </div>
+  <!-- Muestra solo el componente de la pestaña activa (cada pestaña es un componente aparte). -->
   @switch (activa()) {
     @case ('reportes') { <app-admin-reportes /> }
     @case ('peliculas') { <app-admin-peliculas /> }
+    @case ('propuestas') { <app-admin-propuestas /> }
     @case ('funciones') { <app-admin-funciones /> }
     @case ('salas') { <app-admin-salas /> }
     @case ('candy') { <app-admin-candy /> }
     @case ('beneficios') { <app-admin-beneficios /> }
     @case ('usuarios') { <app-admin-usuarios /> }
+    @case ('roles') { <app-admin-roles /> }
     @case ('actividad') { <app-admin-actividad /> }
   }
 </div>

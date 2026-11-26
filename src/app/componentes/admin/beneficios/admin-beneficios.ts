@@ -7,6 +7,7 @@ import { AvisosService } from '../../../services/avisos';
 import { Cupon, Recompensa } from '../../../core/modelos';
 import { errorLegible } from '../../../core/utilidades';
 
+// Valores iniciales del formulario de cupón y de recompensa (se copian con { ... } para no modificarlos).
 const CUPON_VACIO: Cupon = { codigo: '', descripcion: '', porcentaje: 10, tipo: 'general', activo: true };
 const RECOMPENSA_VACIA: Recompensa = { nombre: '', tipo: 'producto', puntos: 100, activa: true };
 
@@ -24,17 +25,22 @@ const RECOMPENSA_VACIA: Recompensa = { nombre: '', tipo: 'producto', puntos: 100
   `,
 })
 export class AdminBeneficiosComponent {
+  //precios
   private config = inject(ConfiguracionService);
   private cuponesSrv = inject(CuponesService);
   private fidelidad = inject(FidelidadService);
+  //mensajes
   private avisos = inject(AvisosService);
 
+  // Copia de los precios para el formulario (template-driven con [(ngModel)]).
   valores: Configuracion = { ...this.config.valores() };
   cupones = signal<Cupon[]>([]);
   recompensas = signal<Recompensa[]>([]);
+  // Cupón y recompensa que se están creando o editando en los formularios.
   cupon: Cupon = { ...CUPON_VACIO };
   recompensa: Recompensa = { ...RECOMPENSA_VACIA };
 
+  // Los 3 tipos de cupón con el texto que se muestra en las fichas.
   readonly tiposCupon: { valor: Cupon['tipo']; nombre: string }[] = [
     { valor: 'general', nombre: 'Cualquier usuario registrado' },
     { valor: 'mayores_50', nombre: 'Solo mayores de 50 años' },
@@ -42,9 +48,11 @@ export class AdminBeneficiosComponent {
   ];
 
   constructor() {
+    //trae los cupones y recompensas
     this.cargar();
   }
 
+  // Trae precios (forzando la lectura), cupones y recompensas en paralelo con Promise.all.
   async cargar() {
     try {
       this.valores = { ...(await this.config.cargar(true)) };
@@ -56,10 +64,12 @@ export class AdminBeneficiosComponent {
     }
   }
 
+  // Traduce el tipo guardado (ej. "mayores_50") al texto que se ve en pantalla.
   nombreTipo(t: Cupon['tipo']) {
     return this.tiposCupon.find((x) => x.valor === t)?.nombre ?? t;
   }
 
+  // Guarda precio general, recargo VIP y minutos de reserva.
   async guardarConfig() {
     try {
       await this.config.guardar(this.valores);
@@ -69,6 +79,7 @@ export class AdminBeneficiosComponent {
     }
   }
 
+  // Vuelven el formulario a vacío (botón Cancelar).
   limpiarCupon() {
     this.cupon = { ...CUPON_VACIO };
   }
@@ -77,10 +88,12 @@ export class AdminBeneficiosComponent {
     this.recompensa = { ...RECOMPENSA_VACIA };
   }
 
+  // Carga un cupón existente en el formulario para editarlo.
   editarCupon(c: Cupon) {
     this.cupon = { ...c };
   }
 
+  // Valida código y porcentaje (1 a 100), guarda y recarga la lista.
   async guardarCupon() {
     if (!this.cupon.codigo.trim() || !(this.cupon.porcentaje > 0 && this.cupon.porcentaje <= 100)) {
       this.avisos.error('El cupón necesita un código y un porcentaje entre 1 y 100.');
@@ -96,6 +109,7 @@ export class AdminBeneficiosComponent {
     }
   }
 
+  //activa o desactiva 
   async alternarCupon(c: Cupon) {
     try {
       await this.cuponesSrv.guardar({ ...c, activo: !c.activo });
@@ -105,10 +119,12 @@ export class AdminBeneficiosComponent {
     }
   }
 
+  // Carga una recompensa existente en el formulario.
   editarRecompensa(r: Recompensa) {
     this.recompensa = { ...r };
   }
 
+  // Valida nombre y puntos, guarda y recarga la lista.
   async guardarRecompensa() {
     if (!this.recompensa.nombre.trim() || this.recompensa.puntos <= 0) {
       this.avisos.error('La recompensa necesita un nombre y un costo en puntos.');
@@ -124,6 +140,7 @@ export class AdminBeneficiosComponent {
     }
   }
 
+  //activa o desactiva 
   async alternarRecompensa(r: Recompensa) {
     try {
       await this.fidelidad.guardarRecompensa({ ...r, activa: !r.activa });

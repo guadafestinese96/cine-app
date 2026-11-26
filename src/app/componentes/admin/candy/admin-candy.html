@@ -1,4 +1,6 @@
+<!-- Bloque de combos: formulario a la izquierda, lista a la derecha. -->
 <div class="admin-dos bloque">
+  <!-- [formGroup] conecta el form con formCombo; cada input usa formControlName. -->
   <form class="panel" [formGroup]="formCombo" (ngSubmit)="guardarCombo()" novalidate>
     <h2 class="admin-titulo">{{ comboEditando() ? 'Editar combo' : 'Nuevo combo con entrada' }}</h2>
     <p class="texto-suave" style="font-size: 0.85rem; margin-bottom: 14px">
@@ -36,6 +38,7 @@
 
   <section>
     <h2 class="admin-titulo">Combos</h2>
+    <!-- Lista de combos con interruptor Disponible/Oculto y botón Editar. -->
     @for (c of combos(); track c.id) {
       <div class="admin-fila" [class.apagada]="c.activo === false">
         <div class="crece">
@@ -53,6 +56,7 @@
   </section>
 </div>
 
+<!-- Bloque de productos. -->
 <div class="admin-dos bloque">
   <form class="panel" [formGroup]="formProducto" (ngSubmit)="guardarProducto()" novalidate>
     <h2 class="admin-titulo">{{ productoEditando() ? 'Editar producto' : 'Nuevo producto' }}</h2>
@@ -67,6 +71,7 @@
     <div class="campo">
       <span class="etiqueta">Categoría</span>
       <div class="fichas">
+        <!-- Fichas para elegir categoría; el input de abajo permite escribir una nueva. -->
         @for (c of categorias(); track c) {
           <button type="button" class="ficha" [class.activa]="formProducto.controls.categoria.value === c" (click)="formProducto.controls.categoria.setValue(c)">{{ c }}</button>
         }
@@ -93,6 +98,7 @@
 
   <section>
     <h2 class="admin-titulo">Productos</h2>
+    <!-- Productos agrupados por categoría. -->
     @for (g of porCategoria(); track g.categoria) {
       <h3 class="categoria">{{ g.categoria }}</h3>
       @for (p of g.productos; track p.id) {

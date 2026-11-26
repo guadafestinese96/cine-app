@@ -14,6 +14,7 @@ import {
   aFechaIso, edadMinima, errorLegible, etiquetaDia, formatearHora, normalizarGeneros, parsearFechaLocal,
 } from '../../core/utilidades';
 
+// Funciones agrupadas por día (para las pestañas de días).
 interface DiaFunciones {
   clave: string;
   etiqueta: string;
@@ -38,6 +39,7 @@ export class DetallePelicula {
   /** Viene de la ruta /pelicula/:id */
   id = input.required<string>();
 
+  // Datos de la página y lo que eligió el usuario (día y formato).
   cargando = signal(true);
   pelicula = signal<Pelicula | null>(null);
   funciones = signal<Funcion[]>([]);
@@ -45,25 +47,31 @@ export class DetallePelicula {
   diaElegido = signal('');
   formatoElegido = signal('');
 
+  // Formulario de "mi reseña".
   miEstrellas = signal(0);
   miComentario = signal('');
   guardandoResena = signal(false);
 
+  // Datos derivados de la película: géneros, estado de venta, si está a la venta y edad mínima.
   generos = computed(() => normalizarGeneros(this.pelicula()?.genero ?? null));
   estado = computed(() => (this.pelicula() ? this.peliculasSrv.estadoVenta(this.pelicula()!) : 'oculta'));
   enVenta = computed(() => this.estado() === 'cartelera' || this.estado() === 'preventa');
   restriccion = computed(() => edadMinima(this.pelicula()?.clasificacion));
 
+  // Promedio de estrellas calculado con las reseñas de esta película.
   puntaje = computed<Puntaje | null>(() => {
     const r = this.resenas();
     if (!r.length) return null;
     return { promedio: r.reduce((t, x) => t + x.estrellas, 0) / r.length, cantidad: r.length };
   });
 
+  // Reseña del usuario logueado (si ya dejó una).
   miResena = computed(() => this.resenas().find((r) => r.usuario_id === this.auth.usuarioActual()?.id) ?? null);
 
+  // Combinaciones distintas de formato e idioma (ej. "3D · Subtitulada") para filtrar.
   formatos = computed(() => [...new Set(this.funciones().map((f) => `${f.formato} · ${f.idioma}`))]);
 
+  // Agrupa las funciones por día, respetando el filtro de formato.
   dias = computed<DiaFunciones[]>(() => {
     const mapa = new Map<string, DiaFunciones>();
     for (const f of this.funciones()) {
@@ -76,6 +84,7 @@ export class DetallePelicula {
     return [...mapa.values()];
   });
 
+  // Funciones del día elegido (o del primero si no eligió ninguno).
   funcionesDelDia = computed(() => {
     const dias = this.dias();
     const dia = dias.find((d) => d.clave === this.diaElegido()) ?? dias[0];
@@ -84,6 +93,8 @@ export class DetallePelicula {
 
   diaActivo = computed(() => this.dias().find((d) => d.clave === this.diaElegido())?.clave ?? this.dias()[0]?.clave);
 
+  // Al abrir la página trae en paralelo la película, sus funciones futuras y sus reseñas.
+  // Si el usuario ya tenía reseña, se carga en el formulario.
   async ngOnInit() {
     const id = Number(this.id());
     try {
@@ -108,10 +119,12 @@ export class DetallePelicula {
     }
   }
 
+  // Hora de la función ("18:30").
   hora(f: Funcion) {
     return formatearHora(parsearFechaLocal(f.fecha_hora));
   }
 
+  // Precio de la entrada estándar (contempla preventa y precio propio de la función).
   precio(f: Funcion) {
     return this.peliculasSrv.precioEntrada(this.pelicula() ?? undefined, f);
   }
@@ -121,11 +134,13 @@ export class DetallePelicula {
     return p?.fecha_estreno ? parsearFechaLocal(p.fecha_estreno) : null;
   }
 
+  // Empieza la compra: inicia el carrito con esa función y va a la sala.
   elegirFuncion(f: Funcion) {
     this.compras.iniciar(f.id);
     this.router.navigate(['/sala', f.id]);
   }
 
+  // Guarda la reseña (si ya existía, la actualiza). El autor se muestra como "Nombre A.".
   async publicarResena() {
     const u = this.auth.usuarioActual();
     const p = this.pelicula();

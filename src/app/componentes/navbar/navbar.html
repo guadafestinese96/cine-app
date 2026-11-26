@@ -5,6 +5,7 @@
       <span>CineWidi</span>
     </a>
 
+    <!-- Enlaces principales. Los de Validar QR y Administración solo aparecen según el rol. -->
     <nav class="enlaces" aria-label="Principal">
       <a routerLink="/catalogo" routerLinkActive="activo">Cartelera</a>
       <a routerLink="/catalogo" fragment="proximamente">Próximamente</a>
@@ -12,18 +13,21 @@
       @if (auth.esEmpleado()) {
         <a routerLink="/validar" routerLinkActive="activo">Validar QR</a>
       }
-      @if (auth.esAdmin()) {
+      <!-- Admin o rol personalizado con alguna pestaña del panel (pedido del 10/03). -->
+      @if (auth.puedeEntrarAlPanel()) {
         <a routerLink="/admin" routerLinkActive="activo">Administración</a>
       }
     </nav>
 
     <div class="acciones">
+      <!-- Si hay una compra a medio hacer, muestra un acceso para retomarla. -->
       @if (compras.cantidadEntradas() > 0) {
         <a routerLink="/candy" class="compra-curso" title="Retomar tu compra">
           {{ compras.cantidadEntradas() }} {{ compras.cantidadEntradas() === 1 ? 'butaca' : 'butacas' }} en espera
         </a>
       }
 
+      <!-- Con sesión: avatar con puntos. Sin sesión (y ya restaurada): botón Ingresar. -->
       @if (auth.usuarioActual(); as u) {
         <button type="button" class="avatar" (click)="menuAbierto.set(!menuAbierto())"
           [attr.aria-expanded]="menuAbierto()" aria-controls="menu-cuenta" aria-label="Abrir menú de mi cuenta">
@@ -37,6 +41,7 @@
   </div>
 </header>
 
+<!-- Menú lateral de la cuenta: datos, puntos, crédito y accesos. El "velo" lo cierra al tocar afuera. -->
 @if (menuAbierto()) {
   <div class="velo" (click)="menuAbierto.set(false)"></div>
   <aside id="menu-cuenta" class="menu" aria-label="Mi cuenta">
@@ -56,10 +61,13 @@
         <a routerLink="/perfil">Mis entradas</a>
         <a routerLink="/perfil" [queryParams]="{ seccion: 'peliculas' }">Mis películas</a>
         <a routerLink="/perfil" [queryParams]="{ seccion: 'puntos' }">Canjear puntos</a>
+        <a routerLink="/perfil" [queryParams]="{ seccion: 'espera' }">Listas de espera</a>
+        <a routerLink="/perfil" [queryParams]="{ seccion: 'avisos' }">Avisos</a>
+        <a routerLink="/proponer">Proponer una película</a>
         @if (auth.esEmpleado()) {
           <a routerLink="/validar">Validar QR</a>
         }
-        @if (auth.esAdmin()) {
+        @if (auth.puedeEntrarAlPanel()) {
           <a routerLink="/admin">Administración</a>
         }
       </nav>

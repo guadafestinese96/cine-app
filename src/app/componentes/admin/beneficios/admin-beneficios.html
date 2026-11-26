@@ -1,5 +1,7 @@
+<!-- Tres paneles en grilla: precios, cupones y recompensas. Los formularios usan [(ngModel)]. -->
 <div class="grilla">
   <!-- Precios -->
+  <!-- Al enviar el formulario (botón submit) se llama a guardarConfig(). -->
   <form class="panel" (ngSubmit)="guardarConfig()">
     <h2 class="admin-titulo">Precios generales</h2>
     <p class="texto-suave">Cada función puede tener su propio precio; si no, usa el general.</p>
@@ -22,6 +24,7 @@
   <section class="panel">
     <h2 class="admin-titulo">Cupones</h2>
     <p class="texto-suave">El de bienvenida se aplica solo en la primera compra: cambiá su porcentaje cuando quieras.</p>
+    <!-- Lista de cupones: el interruptor llama a alternarCupon (activa/pausa) y Editar lo carga abajo. -->
     @for (c of cupones(); track c.id) {
       <div class="admin-fila" [class.apagada]="!c.activo">
         <div class="crece">
@@ -32,6 +35,7 @@
         <button type="button" class="boton fantasma chico" (click)="editarCupon(c)">Editar</button>
       </div>
     }
+    <!-- Formulario de alta/edición de cupón. -->
     <form class="editor" (ngSubmit)="guardarCupon()">
       <strong>{{ cupon.id ? 'Editar ' + cupon.codigo : 'Nuevo cupón' }}</strong>
       <div class="fila-campos" style="margin-top: 10px">
@@ -47,6 +51,7 @@
       <div class="campo">
         <span class="etiqueta">Para quién</span>
         <div class="fichas">
+          <!-- Fichas para elegir el tipo de cupón (en vez de un select). -->
           @for (t of tiposCupon; track t.valor) {
             <button type="button" class="ficha" [class.activa]="cupon.tipo === t.valor" (click)="cupon.tipo = t.valor">{{ t.nombre }}</button>
           }
@@ -69,6 +74,7 @@
   <section class="panel">
     <h2 class="admin-titulo">Recompensas de puntos</h2>
     <p class="texto-suave">Cada peso pagado suma 1 punto. Definí cuántos puntos cuesta cada premio.</p>
+    <!-- Lista de recompensas con su costo en puntos. -->
     @for (r of recompensas(); track r.id) {
       <div class="admin-fila" [class.apagada]="!r.activa">
         <div class="crece">
@@ -79,6 +85,7 @@
         <button type="button" class="boton fantasma chico" (click)="editarRecompensa(r)">Editar</button>
       </div>
     }
+    <!-- Formulario de alta/edición de recompensa. -->
     <form class="editor" (ngSubmit)="guardarRecompensa()">
       <strong>{{ recompensa.id ? 'Editar recompensa' : 'Nueva recompensa' }}</strong>
       <div class="campo" style="margin-top: 10px">

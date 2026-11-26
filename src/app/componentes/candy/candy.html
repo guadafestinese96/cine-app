@@ -1,4 +1,5 @@
 <div class="contenedor pagina">
+  <!-- Si hay butacas en el carrito es parte de la compra; si no, funciona como menú para mirar. -->
   @let comprando = compras.cantidadEntradas() > 0;
   @if (comprando) {
     <ol class="pasos" aria-label="Pasos de la compra">
@@ -27,6 +28,7 @@
 
     <div class="disposicion" [class.sin-resumen]="!comprando">
       <div>
+        <!-- Combos destacados arriba (pedido del 03/03). -->
         @if (combos().length) {
           <section aria-labelledby="titulo-combos" class="bloque-combos">
             <h2 class="titulo-seccion" id="titulo-combos">Combos con entrada</h2>
@@ -51,6 +53,7 @@
                     <div class="combo-pie">
                       <strong class="precio numero">${{ c.precio }}</strong>
                       @if (comprando) {
+                      <!-- Contador + / − (solo durante una compra). -->
                       <div class="contador">
                         <button type="button" (click)="sumarCombo(c, -1)" [disabled]="!compras.cantidadDe('combos', c.id)" [attr.aria-label]="'Quitar ' + c.nombre">−</button>
                         <span class="numero" aria-live="polite">{{ compras.cantidadDe('combos', c.id) }}</span>
@@ -65,6 +68,7 @@
           </section>
         }
 
+        <!-- Productos con filtro por categoría. -->
         <section aria-labelledby="titulo-productos">
           <h2 class="titulo-seccion" id="titulo-productos">Para acompañar</h2>
           @if (categorias().length > 2) {
@@ -105,6 +109,7 @@
       </div>
 
       @if (comprando) {
+      <!-- Resumen del pedido: entradas, combos y productos. Todo se retira con el mismo QR. -->
       <aside class="resumen entrada-papel" aria-label="Resumen de la compra">
         <div class="resumen-arriba">
           <h2>Tu pedido</h2>

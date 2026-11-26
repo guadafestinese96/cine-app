@@ -1,6 +1,10 @@
+<!-- Enlace de accesibilidad: con el teclado permite saltar directo al contenido. -->
 <a class="saltar" href="#contenido">Ir al contenido</a>
+<!-- Barra de navegación superior (siempre visible). -->
 <app-navbar />
+<!-- Acá el router dibuja la página que corresponde a la URL actual. -->
 <main id="contenido">
   <router-outlet />
 </main>
+<!-- Mensajes flotantes (toasts) de éxito, error o información. -->
 <app-avisos />

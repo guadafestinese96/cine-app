@@ -1,9 +1,12 @@
+<!-- Mientras se cargan las compras se muestra un texto; después, los reportes. -->
 @if (cargando()) {
   <p class="texto-suave">Calculando reportes…</p>
 } @else {
+  <!-- Facturación por día (pedido del mail del 28/02). -->
   <section class="panel bloque" aria-labelledby="t-facturacion">
     <div class="cabecera">
       <h2 id="t-facturacion" class="admin-titulo">Facturación por día</h2>
+      <!-- Rango de días (7, 30 o 90) y botones de exportación (pedido del mail del 10/03). -->
       <div class="controles">
         <div class="fichas" role="group" aria-label="Rango">
           @for (d of [7, 30, 90]; track d) {
@@ -15,6 +18,7 @@
       </div>
     </div>
 
+    <!-- Totales del rango. -->
     <dl class="kpis">
       <div><dt>Facturado</dt><dd class="numero">${{ totales().facturado.toLocaleString('es-AR') }}</dd></div>
       <div><dt>Entradas vendidas</dt><dd class="numero">{{ totales().entradas }}</dd></div>
@@ -22,12 +26,14 @@
       <div><dt>Canceladas</dt><dd class="numero">{{ totales().canceladas }}</dd></div>
     </dl>
 
+    <!-- Cambia entre gráfico de barras y tabla. -->
     <div class="pestanas mini" role="tablist">
       <button role="tab" [attr.aria-selected]="vista() === 'grafico'" (click)="vista.set('grafico')">Gráfico</button>
       <button role="tab" [attr.aria-selected]="vista() === 'tabla'" (click)="vista.set('tabla')">Tabla</button>
     </div>
 
     @if (vista() === 'grafico') {
+      <!-- Gráfico hecho con HTML y CSS: la altura de cada barra es (facturado / máximo) × 100 %. -->
       <div class="columnas" [class.densas]="dias() > 30" role="img" [attr.aria-label]="'Facturación diaria de los últimos ' + dias() + ' días. Ver la pestaña Tabla para los valores.'">
         @for (d of serie(); track d.clave; let i = $index) {
           <div class="columna">
@@ -37,6 +43,7 @@
               <span class="numero">{{ d.entradas }} entradas</span>
             </span>
             <span class="barra" [style.height.%]="(d.facturado / maximo()) * 100"></span>
+            <!-- Con 90 días solo se muestra la fecha de una barra cada 7, para que se pueda leer. -->
             @if (dias() <= 30 || i % 7 === 0) {
               <span class="eje numero">{{ d.fecha | date: 'd/M' }}</span>
             }
@@ -44,6 +51,7 @@
         }
       </div>
     } @else {
+      <!-- Vista de tabla con los mismos datos. -->
       <div class="tabla-envoltura">
         <table class="tabla">
           <thead>
@@ -67,6 +75,7 @@
     }
   </section>
 
+  <!-- Selector de período (semana/mes) y flechas para ir al anterior o siguiente. -->
   <div class="cabecera periodo">
     <div class="fichas" role="group" aria-label="Período">
       <button type="button" class="ficha" [class.activa]="periodo() === 'semana'" (click)="elegirPeriodo('semana')">Por semana</button>
@@ -80,6 +89,7 @@
   </div>
 
   <div class="rankings">
+    <!-- Ranking de películas más vistas: el ancho de cada barra es proporcional a las entradas. -->
     <section class="panel" aria-labelledby="t-peliculas">
       <h2 id="t-peliculas" class="admin-titulo">Películas más vistas</h2>
       <ol class="ranking">
@@ -95,6 +105,7 @@
       </ol>
     </section>
 
+    <!-- Ranking de candy; arriba se destaca el producto más vendido (el primero de la lista). -->
     <section class="panel" aria-labelledby="t-candy">
       <h2 id="t-candy" class="admin-titulo">Candy bar más vendido</h2>
       @if (productos()[0]; as top) {

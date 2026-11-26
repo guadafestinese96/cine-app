@@ -3,6 +3,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { PeliculasService, EstadoVenta } from '../../../services/peliculas';
 import { AvisosService } from '../../../services/avisos';
+import { PropuestasService } from '../../../services/propuestas';
 import { AtajoFecha, CampoFechaComponent } from '../../compartidos/campo-fecha/campo-fecha';
 import { CLASIFICACIONES, GENEROS, Pelicula } from '../../../core/modelos';
 import { errorLegible, inicioDelDia, normalizarGeneros, sumarDias } from '../../../core/utilidades';
@@ -15,16 +16,23 @@ import { errorLegible, inicioDelDia, normalizarGeneros, sumarDias } from '../../
 export class AdminPeliculasComponent {
   private srv = inject(PeliculasService);
   private avisos = inject(AvisosService);
+  private propuestas = inject(PropuestasService);
 
+  // Listas fijas para las fichas de géneros y clasificaciones.
   readonly generos = GENEROS;
   readonly clasificaciones = CLASIFICACIONES;
 
+  // Lista de películas, la que se está editando, los géneros elegidos (pueden ser varios),
+  // si se está guardando y el texto del buscador.
   peliculas = signal<Pelicula[]>([]);
   editando = signal<Pelicula | null>(null);
   generosElegidos = signal<string[]>([]);
   guardando = signal(false);
   busqueda = signal('');
+  // Título de la propuesta aceptada cuyos datos se cargaron en el formulario (o null).
+  desdePropuesta = signal<string | null>(null);
 
+  // Películas que coinciden con el buscador.
   filtradas = computed(() => {
     const t = this.busqueda().toLowerCase().trim();
     return this.peliculas().filter((p) => !t || p.nombre.toLowerCase().includes(t));
@@ -33,6 +41,7 @@ export class AdminPeliculasComponent {
   /** Los estrenos en Argentina son los jueves: atajos a los próximos jueves */
   readonly atajosEstreno: AtajoFecha[] = (() => {
     const hoy = inicioDelDia(new Date());
+    // Calcula el próximo jueves (día 4) desde hoy.
     const jueves = sumarDias(hoy, (4 - hoy.getDay() + 7) % 7 || 7);
     return [
       { etiqueta: 'Hoy', fecha: hoy },
@@ -42,6 +51,8 @@ export class AdminPeliculasComponent {
     ];
   })();
 
+  // Formulario reactivo de la película con validaciones (duración entre 30 y 400 minutos).
+  // Los géneros van aparte en el signal generosElegidos.
   form = inject(FormBuilder).nonNullable.group({
     nombre: ['', Validators.required],
     sinopsis: ['', Validators.required],
@@ -55,8 +66,17 @@ export class AdminPeliculasComponent {
 
   constructor() {
     this.cargar();
+    // Si venimos de aceptar una propuesta (pestaña Propuestas), el formulario de "Nueva película"
+    // arranca con su título y descripción. Se limpia para que no se vuelva a cargar.
+    const propuesta = this.propuestas.paraCrear();
+    if (propuesta) {
+      this.propuestas.paraCrear.set(null);
+      this.form.patchValue({ nombre: propuesta.titulo, sinopsis: propuesta.descripcion });
+      this.desdePropuesta.set(propuesta.titulo);
+    }
   }
 
+  // Trae todas las películas, incluidas las ocultas.
   async cargar() {
     try {
       this.peliculas.set(await this.srv.listar(true));
@@ -65,10 +85,12 @@ export class AdminPeliculasComponent {
     }
   }
 
+  // Estado de venta calculado por el servicio (cartelera / preventa / próximamente / oculta).
   estado(p: Pelicula): EstadoVenta {
     return this.srv.estadoVenta(p);
   }
 
+  // Texto que se muestra para cada estado.
   textoEstado(p: Pelicula): string {
     const textos: Record<EstadoVenta, string> = {
       cartelera: 'En cartelera',
@@ -79,10 +101,12 @@ export class AdminPeliculasComponent {
     return textos[this.estado(p)];
   }
 
+  // Agrega o saca un género de la lista elegida.
   alternarGenero(g: string) {
     this.generosElegidos.update((l) => (l.includes(g) ? l.filter((x) => x !== g) : [...l, g]));
   }
 
+  // Carga la película en el formulario y sube la pantalla hasta el formulario.
   editar(p: Pelicula) {
     this.editando.set(p);
     this.generosElegidos.set(normalizarGeneros(p.genero));
@@ -99,18 +123,23 @@ export class AdminPeliculasComponent {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
+  // Limpia el formulario para crear una película nueva.
   nueva() {
     this.editando.set(null);
+    this.desdePropuesta.set(null);
     this.generosElegidos.set([]);
     this.form.reset();
   }
 
+  // Valida (formulario + al menos un género + datos de preventa) y guarda en la base.
   async guardar() {
     if (this.form.invalid || !this.generosElegidos().length) {
       this.form.markAllAsTouched();
       if (!this.generosElegidos().length) this.avisos.error('Elegí al menos un género.');
       return;
     }
+
+    //Devuelvo los valores del formulario en un objeto
     const v = this.form.getRawValue();
     if (v.preventa_activa && (!v.fecha_estreno || !v.precio_preventa)) {
       this.avisos.error('Para la preventa hacen falta la fecha de estreno y el precio especial.');
@@ -120,7 +149,7 @@ export class AdminPeliculasComponent {
     try {
       await this.srv.guardar({
         id: this.editando()?.id,
-        ...v,
+        ...v, //copio todos los campos del form
         genero: this.generosElegidos(),
         precio_preventa: v.preventa_activa ? v.precio_preventa : null,
       });
@@ -134,6 +163,7 @@ export class AdminPeliculasComponent {
     }
   }
 
+  // Muestra u oculta la película en la cartelera.
   async alternarVisibilidad(p: Pelicula) {
     try {
       await this.srv.cambiarVisibilidad(p, p.activa === false);

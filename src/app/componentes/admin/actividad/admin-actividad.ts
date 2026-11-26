@@ -6,6 +6,8 @@ import { LogActividad } from '../../../core/modelos';
 import { errorLegible } from '../../../core/utilidades';
 
 /** Log de actividad: quién creó funciones, cambió precios, validó QRs, etc. */
+// El HTML y el CSS están "inline" (template y styles) porque la pantalla es chica:
+// un buscador, fichas de filtro y una tabla. El pipe date formatea created_at.
 @Component({
   selector: 'app-admin-actividad',
   imports: [DatePipe],
@@ -46,9 +48,13 @@ import { errorLegible } from '../../../core/utilidades';
   `,
 })
 export class AdminActividadComponent {
+  //lee el registro de la base
   private srv = inject(ActividadService);
+
+  //muestra mensajes
   private avisos = inject(AvisosService);
 
+  // Fichas de filtro que se ven arriba de la tabla.
   readonly tipos = [
     { id: 'todo', nombre: 'Todo' },
     { id: 'funcion', nombre: 'Funciones' },
@@ -56,20 +62,27 @@ export class AdminActividadComponent {
     { id: 'qr', nombre: 'Validaciones' },
   ];
 
+  //guarda todo lo de la base
   logs = signal<LogActividad[]>([]);
+  //buscador
   busqueda = signal('');
+  //filtro
   tipo = signal('todo');
 
+  //computed --> se recalcula solo y la tabla se actualiza
   filtrados = computed(() => {
     const t = this.busqueda().toLowerCase().trim();
     const tipo = this.tipo();
     return this.logs().filter((l) => {
       const accion = l.accion.toLowerCase();
+      // El filtro por tipo se hace buscando palabras dentro del texto de la acción
+      // (ej. "Creó función" contiene "funci", "Validó QR" contiene "valid").
       const coincideTipo =
         tipo === 'todo' ||
         (tipo === 'funcion' && accion.includes('funci')) ||
         (tipo === 'precio' && accion.includes('precio')) ||
         (tipo === 'qr' && accion.includes('valid'));
+      // Además, el texto del buscador tiene que aparecer en el usuario, la acción o el detalle.
       return coincideTipo && (!t || `${l.usuario_email} ${l.accion} ${l.detalle}`.toLowerCase().includes(t));
     });
   });
@@ -78,6 +91,7 @@ export class AdminActividadComponent {
     this.cargar();
   }
 
+  // Pide al servicio los últimos 300 registros y los guarda en "logs" (lo llama también el botón Actualizar).
   async cargar() {
     try {
       this.logs.set(await this.srv.listar(300));

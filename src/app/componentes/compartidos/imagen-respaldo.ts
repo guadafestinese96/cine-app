@@ -7,11 +7,14 @@ import { Directive, ElementRef, afterNextRender, inject, input } from '@angular/
  */
 @Directive({
   selector: 'img[respaldo]',
+  // host escucha el evento "error" del <img>: si la imagen no carga, llama a usarRespaldo().
   host: { '(error)': 'usarRespaldo()' },
 })
 export class ImagenRespaldoDirective {
+  // Título que se escribe en el póster generado.
   respaldo = input('');
 
+  // Referencia al <img> real del DOM. "aplicado" evita reemplazarla más de una vez.
   private img: HTMLImageElement = inject(ElementRef).nativeElement;
   private aplicado = false;
 
@@ -22,6 +25,7 @@ export class ImagenRespaldoDirective {
     });
   }
 
+  // Cambia el src por el póster SVG generado.
   usarRespaldo() {
     if (this.aplicado) return;
     this.aplicado = true;
@@ -29,7 +33,9 @@ export class ImagenRespaldoDirective {
   }
 }
 
+// Dibuja un póster bordó en SVG con el título y lo devuelve como data URL (no necesita internet).
 function posterGenerado(titulo: string): string {
+  // Escapa &, < y > para que el título no rompa el SVG.
   const escapar = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   // Corta el título en renglones de ~14 caracteres
   const renglones: string[] = [];
@@ -38,12 +44,14 @@ function posterGenerado(titulo: string): string {
     if (ultimo && (ultimo + ' ' + palabra).length <= 14) renglones[renglones.length - 1] = ultimo + ' ' + palabra;
     else renglones.push(palabra);
   }
+  // Máximo 5 renglones, centrados verticalmente.
   const visibles = renglones.slice(0, 5);
   const inicio = 190 - (visibles.length - 1) * 13;
   const texto = visibles
     .map((r, i) => `<text x="100" y="${inicio + i * 26}" text-anchor="middle">${escapar(r)}</text>`)
     .join('');
 
+  // SVG: fondo degradé, marco, un ícono de rollo de película y el título.
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 300">
     <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6b1a2c"/><stop offset="1" stop-color="#2b0810"/></linearGradient></defs>
     <rect width="200" height="300" fill="url(#g)"/>
@@ -54,5 +62,6 @@ function posterGenerado(titulo: string): string {
     </g>
     <g fill="#f3e9d2" font-family="Georgia, serif" font-size="19" font-weight="700">${texto}</g>
   </svg>`;
+  // encodeURIComponent convierte el SVG en una URL válida para el src.
   return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
 }

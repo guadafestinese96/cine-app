@@ -20,28 +20,34 @@ export class TicketComponent {
   private avisos = inject(AvisosService);
   auth = inject(AuthService);
 
+  // codigo viene de la URL (/ticket/:codigo); nueva = ?nueva=1 cuando se viene recién del pago.
   codigo = input.required<string>();
   nueva = input<string>();
 
+  // Compra encontrada, imagen del QR y si se está generando el PDF.
   cargando = signal(true);
   compra = signal<Compra | null>(null);
   qr = signal('');
   descargando = signal(false);
 
+  // Datos derivados para mostrar: función, clasificación y edad mínima.
   funcionTexto = computed(() => {
     const f = this.compra()?.funciones;
     return f ? formatearFuncion(f.fecha_hora) : '';
   });
   clasificacion = computed(() => clasificacionDe(this.compra()?.funciones?.peliculas));
   restriccion = computed(() => edadMinima(this.clasificacion()));
+  // La leyenda de adulto se muestra si quien compró es menor o si la película es +13/+18.
   compradorMenor = signal(false);
   requiereAdulto = computed(() => this.compradorMenor() || this.restriccion() > 0);
   textoAdulto = computed(() => {
     const c = this.compra();
     return c ? this.tickets.textoAdulto(c, this.compradorMenor()) : '';
   });
+  // Combos y productos juntos en una sola lista.
   candy = computed(() => [...(this.compra()?.combos ?? []), ...(this.compra()?.productos ?? [])]);
 
+  // Busca la compra por código y genera la imagen del QR con el mismo código.
   async ngOnInit() {
     try {
       const compra = await this.compras.obtenerPorCodigo(this.codigo());
@@ -57,6 +63,7 @@ export class TicketComponent {
     }
   }
 
+  // Botón "Descargar PDF": arma la entrada en PDF con jsPDF.
   async descargar() {
     const c = this.compra();
     if (!c) return;

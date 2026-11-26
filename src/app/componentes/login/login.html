@@ -3,10 +3,12 @@
     <h1>Ingresar</h1>
     <p class="texto-suave">Con tu cuenta sumás puntos y podés cancelar entradas hasta 2 horas antes.</p>
 
+    <!-- Formulario reactivo: (ngSubmit) llama a ingresar(). -->
     <form [formGroup]="form" (ngSubmit)="ingresar()" novalidate>
       <div class="campo">
         <label for="email">Mail</label>
         <input id="email" class="entrada" type="email" formControlName="email" autocomplete="email" />
+        <!-- Muestra el error solo si el campo fue tocado y es inválido. -->
         @if (form.controls.email.touched && form.controls.email.invalid) {
           <span class="error-campo">Ingresá un mail válido.</span>
         }
@@ -19,6 +21,7 @@
         }
       </div>
 
+      <!-- Error devuelto por Supabase (ya traducido al español). -->
       @if (error()) {
         <p class="mensaje error" role="alert">{{ error() }}</p>
       }

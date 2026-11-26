@@ -5,6 +5,7 @@ import { ConfiguracionService } from './configuracion';
 import { Funcion, Pelicula, Resena } from '../core/modelos';
 import { inicioDelDia, normalizarGeneros, parsearFechaLocal, sumarDias } from '../core/utilidades';
 
+// Estado de venta de una película: se calcula con la fecha de estreno, no se guarda.
 export type EstadoVenta = 'cartelera' | 'preventa' | 'proximamente' | 'oculta';
 
 export interface Puntaje {
@@ -12,6 +13,7 @@ export interface Puntaje {
   cantidad: number;
 }
 
+// Días antes del estreno en que se abre la preventa.
 export const DIAS_PREVENTA = 7;
 
 @Injectable({ providedIn: 'root' })
@@ -22,6 +24,7 @@ export class PeliculasService {
 
   // ---------------------------------------------------------------- Películas
 
+  // Lista películas por nombre; sin ocultas, salvo para el admin.
   async listar(incluirOcultas = false): Promise<Pelicula[]> {
     let consulta = this.sb.from('peliculas').select('*').order('nombre');
     if (!incluirOcultas) consulta = consulta.or('activa.eq.true,activa.is.null');
@@ -30,12 +33,15 @@ export class PeliculasService {
     return (data ?? []).map((p) => this.normalizar(p));
   }
 
+  // Trae una película por id.
   async obtener(id: number): Promise<Pelicula | null> {
     const { data, error } = await this.sb.from('peliculas').select('*').eq('id', id).maybeSingle();
     if (error) throw error;
     return data ? this.normalizar(data) : null;
   }
 
+  // Unifica nombres de columnas viejos/nuevos (titulo/nombre, duracion/duracion_minutos, etc.)
+  // y convierte números y géneros al formato que usa la app.
   private normalizar(p: any): Pelicula {
     return {
       ...p,
@@ -47,6 +53,7 @@ export class PeliculasService {
     };
   }
 
+  // Crea o edita una película. Al editar, si cambió el precio de preventa queda en el log.
   async guardar(pelicula: Partial<Pelicula>): Promise<Pelicula> {
     const datos = {
       nombre: pelicula.nombre,
@@ -81,6 +88,7 @@ export class PeliculasService {
     return this.normalizar(data);
   }
 
+  // Muestra u oculta la película en la cartelera (no la borra).
   async cambiarVisibilidad(pelicula: Pelicula, activa: boolean) {
     const { error } = await this.sb.from('peliculas').update({ activa }).eq('id', pelicula.id);
     if (error) throw error;
@@ -104,6 +112,7 @@ export class PeliculasService {
     return 'proximamente';
   }
 
+  // Se puede comprar si está en cartelera o en preventa.
   estaEnVenta(p: Pelicula): boolean {
     const estado = this.estadoVenta(p);
     return estado === 'cartelera' || estado === 'preventa';
@@ -116,12 +125,14 @@ export class PeliculasService {
     return this.config.valores().precio_entrada;
   }
 
+  // Fecha en que abre la preventa: 7 días antes del estreno.
   fechaAperturaPreventa(p: Pelicula): Date | null {
     if (!p.fecha_estreno) return null;
     return sumarDias(parsearFechaLocal(p.fecha_estreno), -DIAS_PREVENTA);
   }
 
   /** Entradas vendidas por película (compras pagadas). */
+  // Suma las entradas vendidas por película (para el top 3 de la cartelera).
   async entradasVendidasPorPelicula(): Promise<Map<number, number>> {
     const { data, error } = await this.sb
       .from('compras')
@@ -141,6 +152,7 @@ export class PeliculasService {
 
   // -------------------------------------------------------------- Reseñas
 
+  // Promedio de estrellas y cantidad de reseñas de cada película.
   async puntajes(): Promise<Map<number, Puntaje>> {
     const { data, error } = await this.sb.from('resenas').select('pelicula_id, estrellas');
     const acumulado = new Map<number, { suma: number; cantidad: number }>();
@@ -160,6 +172,7 @@ export class PeliculasService {
     return resultado;
   }
 
+  // Reseñas de una película, de la más nueva a la más vieja.
   async resenas(peliculaId: number): Promise<Resena[]> {
     const { data, error } = await this.sb
       .from('resenas')
@@ -170,6 +183,7 @@ export class PeliculasService {
     return data ?? [];
   }
 
+  // Reseñas de un usuario (para "Mis películas").
   async resenasDeUsuario(usuarioId: string): Promise<Resena[]> {
     const { data, error } = await this.sb.from('resenas').select('*').eq('usuario_id', usuarioId);
     if (error) throw error;
@@ -177,6 +191,7 @@ export class PeliculasService {
   }
 
   /** Una reseña por persona y película: si ya existe se actualiza. */
+  // upsert con onConflict: si ya había una reseña del usuario para esa película, la reemplaza.
   async guardarResena(resena: Resena) {
     const { error } = await this.sb.from('resenas').upsert(
       [{ ...resena, comentario: (resena.comentario ?? '').slice(0, 280), created_at: new Date().toISOString() }],
@@ -187,6 +202,7 @@ export class PeliculasService {
 
   // ------------------------------------------------------ Alertas de estreno
 
+  // Guarda el pedido de aviso de estreno (una vez por película y mail).
   async activarAlerta(peliculaId: number, email: string) {
     const { error } = await this.sb
       .from('alertas_estreno')
@@ -196,6 +212,7 @@ export class PeliculasService {
     if (error) throw error;
   }
 
+  // Ids de las películas en las que el usuario ya pidió aviso.
   async alertasDeUsuario(email: string): Promise<number[]> {
     const { data } = await this.sb.from('alertas_estreno').select('pelicula_id').eq('email_usuario', email);
     return (data ?? []).map((a) => Number(a.pelicula_id));
@@ -218,12 +235,14 @@ export class PeliculasService {
       if (!alerta.peliculas) continue;
       const p = this.normalizar(alerta.peliculas);
       if (!this.estaEnVenta(p)) continue;
+      // Además de estar a la venta, tiene que tener al menos una función programada.
       const { count } = await this.sb
         .from('funciones')
         .select('id', { count: 'exact', head: true })
         .eq('pelicula_id', p.id);
       if (count) listas.push(p);
     }
+    // Marca las alertas como notificadas para no avisar dos veces.
     if (listas.length) {
       await this.sb
         .from('alertas_estreno')

@@ -12,6 +12,7 @@ import { AvisosService } from '../../services/avisos';
 import { Canje, Cupon, Funcion } from '../../core/modelos';
 import { calcularEdad, clasificacionDe, edadMinima, errorLegible, formatearFuncion } from '../../core/utilidades';
 
+// Medios de pago que se muestran (el pago es simulado).
 export const MEDIOS_PAGO = ['Tarjeta de crédito', 'Tarjeta de débito', 'Mercado Pago'];
 
 @Component({
@@ -29,6 +30,7 @@ export class PagoComponent {
   private config = inject(ConfiguracionService);
   private avisos = inject(AvisosService);
   private router = inject(Router);
+  // Públicos porque el template usa el carrito y el usuario.
   compras = inject(ComprasService);
   auth = inject(AuthService);
 
@@ -38,20 +40,24 @@ export class PagoComponent {
   pagando = signal(false);
   funcion = signal<Funcion | null>(null);
 
+  // Cupón aplicado, si fue automático (bienvenida), lo escrito en el campo y su error.
   cupon = signal<Cupon | null>(null);
   cuponAutomatico = signal(false);
   codigoCupon = signal('');
   errorCupon = signal('');
 
+  // Entradas gratis canjeadas disponibles, la elegida, si usa crédito y el medio de pago.
   canjes = signal<Canje[]>([]);
   canjeElegido = signal<string | null>(null);
   usarCredito = signal(false);
   medio = signal(MEDIOS_PAGO[0]);
 
+  // Datos de quien compra sin cuenta y la declaración de edad.
   nombre = signal('');
   email = signal('');
   declaraEdad = signal(false);
 
+  // Película, clasificación, edad mínima y si el usuario es menor.
   pelicula = computed(() => this.funcion()?.peliculas);
   clasificacion = computed(() => clasificacionDe(this.pelicula()));
   minima = computed(() => edadMinima(this.clasificacion()));
@@ -67,6 +73,8 @@ export class PagoComponent {
     return f ? `${formatearFuncion(f.fecha_hora)} · ${f.salas?.nombre ?? 'Sala ' + f.sala_id} · ${f.formato} ${f.idioma}` : '';
   });
 
+  // Recalcula el total cada vez que cambia el carrito, el cupón, el canje o el crédito.
+  // Todo el cálculo está en ComprasService.calcularTotales().
   totales = computed(() => {
     const u = this.auth.usuarioActual();
     return this.compras.calcularTotales(this.compras.enCurso(), {
@@ -79,8 +87,10 @@ export class PagoComponent {
     });
   });
 
+  // Valida el formato del mail con una regex (texto@texto.texto).
   emailValido = computed(() => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(this.email().trim()));
 
+  // Habilita el botón Pagar: hay entradas, datos completos si es anónimo y declaración de edad si hace falta.
   puedePagar = computed(() => {
     if (this.pagando() || !this.compras.cantidadEntradas()) return false;
     if (!this.auth.usuarioActual() && (!this.nombre().trim() || !this.emailValido())) return false;
@@ -88,6 +98,7 @@ export class PagoComponent {
     return true;
   });
 
+  // Al entrar: si no hay compra en curso no hace nada. Si hay, carga la función y renueva la reserva.
   async ngOnInit() {
     const c = this.compras.enCurso();
     if (!c.funcionId || !c.butacas.length) {
@@ -100,6 +111,7 @@ export class PagoComponent {
       await this.butacasSrv.renovar(c.funcionId);
 
       const usuario = this.auth.usuarioActual();
+      // Con cuenta: aplica solo el cupón de bienvenida (si es su 1ra compra) y trae sus canjes de entrada.
       if (usuario) {
         const [bienvenida, canjes] = await Promise.all([
           this.cuponesSrv.bienvenidaDisponible(usuario),
@@ -118,6 +130,7 @@ export class PagoComponent {
     }
   }
 
+  // Valida el cupón escrito; si no corresponde muestra el motivo debajo del campo.
   async aplicarCupon() {
     this.errorCupon.set('');
     if (!this.codigoCupon().trim()) return;
@@ -132,15 +145,18 @@ export class PagoComponent {
     }
   }
 
+  // Saca el cupón aplicado.
   quitarCupon() {
     this.cupon.set(null);
     this.cuponAutomatico.set(false);
   }
 
+  // Elige o deselecciona un canje de entrada gratis (solo uno por compra).
   alternarCanje(codigo: string) {
     this.canjeElegido.set(this.canjeElegido() === codigo ? null : codigo);
   }
 
+  // Confirma la compra con ComprasService.confirmar() y va al ticket con el código nuevo.
   async pagar() {
     const funcion = this.funcion();
     if (!funcion || !this.puedePagar()) return;

@@ -6,6 +6,8 @@ import { calcularEdad, clasificacionDe, edadMinima, formatearFuncion, formatearP
 /** Genera el QR (sin servicios externos, funciona offline) y el PDF de la entrada. */
 @Injectable({ providedIn: 'root' })
 export class TicketsService {
+  // Genera la imagen del QR (como data URL, se puede poner directo en un <img>).
+  // La librería qrcode se carga con import dinámico.
   async qr(texto: string, tamano = 320): Promise<string> {
     const modulo: any = await import('qrcode');
     const QRCode = modulo.default ?? modulo;
@@ -28,6 +30,7 @@ export class TicketsService {
     return (await this.compradorEsMenor(compra)) || edadMinima(clasificacionDe(compra.funciones?.peliculas)) > 0;
   }
 
+  // Busca la fecha de nacimiento de quien compró (si compró con cuenta) y dice si es menor de 18.
   async compradorEsMenor(compra: Compra): Promise<boolean> {
     if (!compra.usuario_id) return false;
     const { data } = await this.sb.from('usuarios').select('fecha_nacimiento').eq('id', compra.usuario_id).maybeSingle();
@@ -35,6 +38,7 @@ export class TicketsService {
     return edad !== null && edad < 18;
   }
 
+  // Texto de la leyenda de adulto acompañante, según el motivo.
   textoAdulto(compra: Compra, esMenor: boolean): string {
     const clasif = clasificacionDe(compra.funciones?.peliculas);
     return esMenor
@@ -42,6 +46,7 @@ export class TicketsService {
       : `Película ${clasif}: menores de edad deben ingresar acompañados de un adulto.`;
   }
 
+  // Arma el PDF de la entrada con jsPDF (tamaño 100 x 200 mm, tipo ticket) y lo descarga.
   async descargarPdf(compra: Compra) {
     const { jsPDF } = await import('jspdf');
     const qr = await this.qr(compra.codigo, 480);
@@ -75,6 +80,7 @@ export class TicketsService {
     doc.text(titulo, margen, y);
     y += titulo.length * 6 + 2;
 
+    // Datos de la función: cada par es [etiqueta, valor].
     const filas: [string, string][] = [
       ['Función', f ? formatearFuncion(f.fecha_hora) : '-'],
       ['Sala', f?.salas?.nombre ?? `Sala ${f?.sala_id ?? ''}`],
@@ -93,6 +99,7 @@ export class TicketsService {
       y += lineas.length * 4.5 + 1.5;
     }
 
+    // Si la compra tiene combos o productos, se listan.
     const candy = [...(compra.combos ?? []), ...(compra.productos ?? [])];
     if (candy.length) {
       y += 2;
@@ -108,6 +115,7 @@ export class TicketsService {
       }
     }
 
+    // Leyenda de adulto acompañante (pedido del mail del 12/02).
     const esMenor = await this.compradorEsMenor(compra);
     if (esMenor || edadMinima(clasificacionDe(p)) > 0) {
       y += 3;
@@ -148,6 +156,7 @@ export class TicketsService {
     y += 8;
     doc.text(`Total abonado ${formatearPesos(compra.total_pagado)}`, ancho / 2, y, { align: 'center' });
 
+    // Descarga el archivo con el código de compra en el nombre.
     doc.save(`CineWidi_${compra.codigo}.pdf`);
   }
 }

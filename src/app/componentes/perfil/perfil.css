@@ -68,3 +68,10 @@ tr.resaltado td { background: rgba(212, 166, 74, 0.12); }
   .saldos { width: 100%; }
   .saldos div { flex: 1; min-width: 0; }
 }
+
+/* Listas de espera y avisos (pedido del 10/03). */
+.puesto { white-space: nowrap; }
+.turno-texto { color: var(--ok); }
+.aviso { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--linea); }
+.aviso p { margin: 4px 0; }
+.aviso.nuevo strong { color: var(--bronce-claro); }

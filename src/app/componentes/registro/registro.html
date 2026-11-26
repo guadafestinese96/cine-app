@@ -1,5 +1,6 @@
 <div class="contenedor pagina acceso">
   <div class="tarjeta-acceso panel">
+    <!-- Si hay que confirmar el mail se muestra este mensaje en lugar del formulario. -->
     @if (pendienteConfirmacion()) {
       <h1>Revisá tu mail</h1>
       <p>Te enviamos un enlace para confirmar la cuenta. Después de confirmarla ya podés ingresar.</p>
@@ -37,12 +38,14 @@
 
         <div class="campo">
           <span class="etiqueta">Fecha de nacimiento</span>
+          <!-- Componente propio de fecha (pedido del mail del 28/02: ingresar fechas sin tanto scroll). -->
           <app-campo-fecha formControlName="fecha_nacimiento" etiqueta="Fecha de nacimiento" />
           <span class="ayuda">Escribila de corrido, por ejemplo 23 08 1998.</span>
           @if (invalido('fecha_nacimiento')) { <span class="error-campo">Ingresá una fecha de nacimiento válida.</span> }
         </div>
 
         <div class="campo">
+          <!-- Fichas tipo "radio": se elige una sola opción. -->
           <span class="etiqueta">Tipo de sangre</span>
           <div class="fichas" role="radiogroup" aria-label="Tipo de sangre">
             @for (t of tiposSangre; track t) {

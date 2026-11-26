@@ -1,6 +1,8 @@
 import { Component, inject } from '@angular/core';
 import { AvisosService } from '../../../services/avisos';
 
+// Dibuja la pila de toasts abajo a la derecha. Lee la lista del AvisosService;
+// aria-live="polite" hace que los lectores de pantalla anuncien cada aviso nuevo.
 @Component({
   selector: 'app-avisos',
   template: `
@@ -33,5 +35,6 @@ import { AvisosService } from '../../../services/avisos';
   `,
 })
 export class AvisosComponent {
+  // Público para poder usarlo desde el template.
   avisos = inject(AvisosService);
 }

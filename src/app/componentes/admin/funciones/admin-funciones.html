@@ -1,10 +1,12 @@
 <div class="admin-dos">
+  <!-- Panel izquierdo: formulario para programar funciones. -->
   <section class="panel">
     <h2 class="admin-titulo">Programar funciones</h2>
     <p class="texto-suave" style="margin-bottom: 18px; font-size: 0.9rem">
       Elegí días y horarios: el sistema asigna la sala libre, dejando 30 minutos de limpieza entre funciones.
     </p>
 
+    <!-- Película: [ngModel] muestra el valor del signal y (ngModelChange) lo actualiza y borra el plan. -->
     <div class="campo">
       <label for="f-pelicula">Película</label>
       <select id="f-pelicula" class="entrada" [ngModel]="peliculaId()" (ngModelChange)="peliculaId.set($event); plan.set([])">
@@ -15,6 +17,7 @@
       </select>
     </div>
 
+    <!-- Formato (2D/3D/4D/5D) e idioma como fichas. -->
     <div class="fila-campos">
       <div class="campo">
         <span class="etiqueta">Formato</span>
@@ -35,6 +38,7 @@
     </div>
 
     <div class="campo">
+      <!-- Días de la semana + atajos. -->
       <span class="etiqueta">Días de la semana</span>
       <div class="fichas">
         @for (d of diasSemana; track d.n) {
@@ -49,6 +53,7 @@
     </div>
 
     <div class="campo">
+      <!-- Horarios frecuentes como fichas, más los horarios personalizados que se agregaron a mano. -->
       <span class="etiqueta">Horarios</span>
       <div class="fichas">
         @for (h of horariosFrecuentes; track h) {
@@ -60,6 +65,7 @@
           }
         }
       </div>
+      <!-- Campo libre para agregar otro horario (ej. 1845). -->
       <form class="hora-libre" (submit)="$event.preventDefault(); agregarHoraLibre()">
         <input class="entrada numero" inputmode="numeric" placeholder="18:45" aria-label="Otro horario"
           [value]="horaLibre()" (input)="horaLibre.set($any($event.target).value)" />
@@ -69,11 +75,13 @@
 
     <div class="campo">
       <span class="etiqueta">Desde</span>
+      <!-- Componente propio de fecha (DD/MM/AAAA + atajos) usado con [(ngModel)]. -->
       <app-campo-fecha [(ngModel)]="desde" etiqueta="Fecha de inicio" [atajos]="atajosDesde" (ngModelChange)="plan.set([])" />
     </div>
 
     <div class="fila-campos">
       <div class="campo">
+        <!-- Cantidad de semanas a programar (1 a 4). -->
         <span class="etiqueta">Durante</span>
         <div class="fichas">
           @for (s of [1, 2, 3, 4]; track s) {
@@ -84,6 +92,7 @@
     </div>
 
     <div class="campo">
+      <!-- Sala: "Automática" (salaFija = null) o una sala fija. -->
       <span class="etiqueta">Sala</span>
       <div class="fichas">
         <button type="button" class="ficha" [class.activa]="salaFija() === null" (click)="salaFija.set(null); plan.set([])">Automática</button>
@@ -94,13 +103,16 @@
     </div>
 
     <div class="campo">
+      <!-- Precio opcional de la función (vacío = precio general). -->
       <label for="f-precio">Precio de la entrada general ($)</label>
       <input id="f-precio" class="entrada" type="number" inputmode="numeric" [(ngModel)]="precio" [placeholder]="'General: $' + config.valores().precio_entrada" />
       <span class="ayuda">Vacío = precio general. VIP suma {{ config.valores().recargo_vip_pct }}%.</span>
     </div>
 
+    <!-- Calcula la vista previa sin guardar. -->
     <button type="button" class="boton ancho" (click)="previsualizar()">Ver vista previa</button>
 
+    <!-- Vista previa: cada función con su sala asignada o el problema (en rojo). Confirmar guarda las válidas. -->
     @if (plan().length) {
       <div class="vista-previa">
         <strong>{{ validas() }} de {{ plan().length }} funciones se pueden programar</strong>
@@ -119,6 +131,7 @@
     }
   </section>
 
+  <!-- Panel derecho: próximas funciones agrupadas por día, con filtro por película. -->
   <section>
     <div class="campo">
       <select class="entrada" aria-label="Filtrar por película" [ngModel]="filtroPelicula()" (ngModelChange)="filtroPelicula.set($event)">
@@ -137,11 +150,25 @@
             <strong>{{ f.peliculas?.nombre }}</strong>
             <span>{{ f.salas?.nombre ?? 'Sala ' + f.sala_id }} · {{ f.formato }} {{ f.idioma }}</span>
           </div>
+          <!-- #precioInput es una variable de template: al cambiar el valor se pasa a guardarPrecio(). -->
           <input #precioInput class="entrada precio-funcion numero" type="number" [value]="f.precio_base ?? ''"
             [placeholder]="'$' + config.valores().precio_entrada" aria-label="Precio de esta función"
             (change)="guardarPrecio(f, precioInput.value)" />
+          <!-- Lista de espera (pedido del 10/03): cuántas personas esperan butacas en esta función. -->
+          @if (enEspera().get(f.id); as n) {
+            <span class="en-espera" [title]="n + ' en lista de espera'">{{ n }} en espera</span>
+          }
+          <button type="button" class="boton fantasma chico" (click)="pedirCancelacion(f)" aria-label="Cancelar función">Cancelar función</button>
           <button type="button" class="boton fantasma chico" (click)="eliminar(f)" aria-label="Eliminar función">Eliminar</button>
         </div>
+        <!-- Cancelar la función (pedido del 10/03): se pide el motivo y se confirma. -->
+        @if (cancelando() === f.id) {
+          <div class="cancelar-funcion">
+            <input class="entrada" [(ngModel)]="motivo" placeholder="Motivo (ej.: falla técnica en la sala)" aria-label="Motivo de la cancelación" />
+            <button type="button" class="boton peligro chico" [disabled]="guardando()" (click)="cancelarFuncion(f)">Cancelar función y devolver crédito</button>
+            <button type="button" class="boton fantasma chico" (click)="pedirCancelacion(null)">Volver</button>
+          </div>
+        }
       }
     } @empty {
       <p class="vacio">No hay funciones programadas.</p>

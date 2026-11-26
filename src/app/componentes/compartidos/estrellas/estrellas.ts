@@ -1,6 +1,8 @@
 import { Component, computed, input, output, signal } from '@angular/core';
 
 /** Estrellas de 1 a 5. Con `editable` se pueden elegir con mouse, toque o teclado. */
+// Dos modos: editable (5 botones para calificar) o solo lectura (estrellas rellenas en %,
+// usando una variable CSS --relleno para mostrar promedios como 3,5).
 @Component({
   selector: 'app-estrellas',
   template: `
@@ -40,12 +42,15 @@ import { Component, computed, input, output, signal } from '@angular/core';
   `,
 })
 export class EstrellasComponent {
+  // Inputs: puntaje, si se puede editar y texto accesible. output: avisa la estrella elegida.
   valor = input(0);
   editable = input(false);
   etiqueta = input('Calificación');
   cambio = output<number>();
 
+  // Estrella sobre la que está el mouse (para pintarlas al pasar).
   hover = signal(0);
+  // Porcentaje pintado: cada estrella es 20 %.
   relleno = computed(() => `${Math.max(0, Math.min(5, this.valor())) * 20}%`);
   valorTexto = computed(() => this.valor().toFixed(1).replace('.', ','));
 }

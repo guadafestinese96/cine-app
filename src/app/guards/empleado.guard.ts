@@ -6,7 +6,9 @@ import { AuthService } from '../services/auth';
 export const empleadoGuard: CanActivateFn = async (_route, state) => {
   const auth = inject(AuthService);
   const router = inject(Router);
+  // Espera a que se restaure la sesión antes de decidir.
   await auth.esperarInicio();
   if (!auth.estaAutenticado()) return router.createUrlTree(['/login'], { queryParams: { volver: state.url } });
+  // esEmpleado es true para empleados Y admins.
   return auth.esEmpleado() ? true : router.createUrlTree(['/catalogo']);
 };

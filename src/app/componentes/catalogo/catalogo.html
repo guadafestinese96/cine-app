@@ -1,4 +1,5 @@
 <div class="contenedor pagina">
+  <!-- Tres estados: cargando, error o la cartelera. -->
   @if (cargando()) {
     <div class="marquesina esqueleto" aria-busy="true">
       <p class="texto-suave">Cargando…</p>
@@ -10,6 +11,7 @@
     @if (masVendidas().length) {
       <section class="marquesina" aria-labelledby="titulo-marquesina">
         <h1 id="titulo-marquesina">Las más vistas</h1>
+        <!-- Top 3 de las más vendidas (pedido del 16/01); $index da la posición. -->
         <ol class="podio">
           @for (p of masVendidas(); track p.id; let i = $index) {
             <li>
@@ -29,6 +31,7 @@
         </ol>
       </section>
     } @else {
+      <!-- Si todavía no hay ventas, se muestra un mensaje de bienvenida. -->
       <section class="marquesina vacia">
         <h1>Esta semana en CineWidi</h1>
         <p>Elegí película, horario y butaca. Si te registrás, la primera compra tiene descuento.</p>
@@ -42,6 +45,7 @@
         <span class="texto-suave numero">{{ filtradas().length }} de {{ enCartelera().length }}</span>
       </div>
 
+      <!-- Buscador de texto y fichas de géneros (solo los que existen en la cartelera). -->
       <div class="filtros">
         <label class="buscador">
           <span class="sr">Buscar película</span>
@@ -57,6 +61,7 @@
         }
       </div>
 
+      <!-- Tarjetas de películas filtradas; @empty se muestra si no hay coincidencias. -->
       <div class="grilla">
         @for (p of filtradas(); track p.id) {
           <article class="tarjeta">
@@ -77,6 +82,7 @@
                 <span class="texto-suave">Sin reseñas todavía</span>
               }
             </div>
+            <!-- Si no tiene funciones futuras no se ofrece comprar. -->
             @if (p.proximaFuncion) {
               <a class="boton chico ancho" [routerLink]="['/pelicula', p.id]">Ver horarios</a>
             } @else {
@@ -106,6 +112,7 @@
                 <p class="fecha-estreno">Estrena el {{ estreno(p) | date: "EEEE d 'de' MMMM" }}</p>
                 <h3>{{ p.nombre }}</h3>
                 <p class="texto-suave sinopsis">{{ p.sinopsis }}</p>
+                <!-- En preventa se puede comprar; si no, se muestra cuándo abre y el botón de aviso. -->
                 @if (esPreventa(p)) {
                   <p class="preventa">Preventa abierta · ${{ p.precio_preventa }} la entrada</p>
                   <a class="boton chico" [routerLink]="['/pelicula', p.id]">Comprar en preventa</a>
@@ -126,6 +133,15 @@
       } @else {
         <p class="vacio">Todavía no hay estrenos anunciados.</p>
       }
+    </section>
+
+    <!-- Propuestas (pedido del 10/03): los clientes pueden sugerir películas que no están en cartelera. -->
+    <section class="seccion" aria-labelledby="titulo-proponer">
+      <div class="panel" style="text-align: center">
+        <h2 id="titulo-proponer">¿Falta una película?</h2>
+        <p class="texto-suave" style="margin: 8px 0 16px">Proponela y la evaluamos para sumarla a la cartelera.</p>
+        <a routerLink="/proponer" class="boton chico secundario">Proponer una película</a>
+      </div>
     </section>
   }
 </div>

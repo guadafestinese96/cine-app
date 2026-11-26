@@ -4,8 +4,10 @@ import { ComprasService, ResultadoValidacion } from '../../services/compras';
 import { TicketsService } from '../../services/tickets';
 import { clasificacionDe, edadMinima, errorLegible, formatearFuncion } from '../../core/utilidades';
 
+// Puesto donde está el empleado: puerta de sala o candy bar.
 type Sector = 'entrada' | 'candy';
 
+// Resultado de un escaneo + datos para el historial (código, sector, hora, aviso de edad).
 interface Registro extends ResultadoValidacion {
   codigo: string;
   avisoAdulto?: string;
@@ -27,8 +29,10 @@ export class ValidarComponent {
   private compras = inject(ComprasService);
   private tickets = inject(TicketsService);
 
+  // Referencia al <video #video> del template donde se ve la cámara.
   video = viewChild<ElementRef<HTMLVideoElement>>('video');
 
+  // Estado: sector, cámara, código tipeado, resultado actual e historial de los últimos escaneos.
   sector = signal<Sector>(this.sectorGuardado());
   camaraActiva = signal(false);
   errorCamara = signal('');
@@ -37,6 +41,8 @@ export class ValidarComponent {
   resultado = signal<Registro | null>(null);
   historial = signal<Registro[]>([]);
 
+  // Para la cámara: el stream de video, un canvas oculto para leer cada cuadro, la librería jsQR,
+  // el último código leído (antirrebote) y el id del requestAnimationFrame.
   private stream: MediaStream | null = null;
   private lienzo = document.createElement('canvas');
   private jsQR: any = null;
@@ -44,9 +50,11 @@ export class ValidarComponent {
   private cuadro = 0;
 
   constructor() {
+    // Al salir de la pantalla se apaga la cámara.
     inject(DestroyRef).onDestroy(() => this.apagarCamara());
   }
 
+  // Recuerda el puesto elegido en localStorage (así no hay que elegirlo cada vez).
   private sectorGuardado(): Sector {
     try {
       return localStorage.getItem('cinewidi_sector') === 'candy' ? 'candy' : 'entrada';
@@ -55,6 +63,7 @@ export class ValidarComponent {
     }
   }
 
+  // Cambia el puesto, limpia el resultado y lo guarda.
   elegirSector(s: Sector) {
     this.sector.set(s);
     this.resultado.set(null);
@@ -65,6 +74,7 @@ export class ValidarComponent {
     }
   }
 
+  // Ayudas para mostrar el resultado: función, butacas, clasificación y candy.
   funcionTexto(r: Registro) {
     return r.compra?.funciones ? formatearFuncion(r.compra.funciones.fecha_hora) : '';
   }
@@ -85,11 +95,14 @@ export class ValidarComponent {
     return [...(r.compra?.combos ?? []), ...(r.compra?.productos ?? [])];
   }
 
+  // Código escrito a mano (pedido del 06/02: por si el lector no funciona).
   async validarManual() {
     await this.validar(this.codigoManual());
     this.codigoManual.set('');
   }
 
+  // Valida un código (de la cámara o manual) con ComprasService.validar(),
+  // agrega el aviso de adulto si corresponde, lo guarda en el historial (máx. 15) y vibra el celular.
   async validar(codigo: string) {
     if (!codigo.trim() || this.validando()) return;
     this.validando.set(true);
@@ -112,6 +125,8 @@ export class ValidarComponent {
 
   // ------------------------------------------------------------- Cámara
 
+  // Carga jsQR (import dinámico), pide la cámara trasera (facingMode: environment) y empieza a escanear.
+  // La cámara solo funciona con HTTPS o localhost.
   async encenderCamara() {
     this.errorCamara.set('');
     try {
@@ -135,6 +150,7 @@ export class ValidarComponent {
           ? 'No hay permiso para usar la cámara. Habilitalo en el navegador o ingresá el código a mano.'
           : 'No se pudo abrir la cámara. Ingresá el código a mano.',
       );
+      // Corta el loop de escaneo y apaga la cámara.
       this.apagarCamara();
     }
   }
@@ -146,6 +162,8 @@ export class ValidarComponent {
     this.camaraActiva.set(false);
   }
 
+  // Loop de escaneo: dibuja el cuadro actual del video en el canvas, le pasa los píxeles a jsQR
+  // y si encuentra un QR lo valida. requestAnimationFrame lo repite en cada cuadro.
   private escanear = () => {
     const v = this.video()?.nativeElement;
     if (!v || !this.camaraActiva()) return;

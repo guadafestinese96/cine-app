@@ -7,12 +7,16 @@ import { ComprasService } from '../../services/compras';
 import { FidelidadService } from '../../services/fidelidad';
 import { PeliculasService } from '../../services/peliculas';
 import { AvisosService } from '../../services/avisos';
+import { ListaEsperaService, MINUTOS_TURNO_ESPERA } from '../../services/lista-espera';
+import { NotificacionesService } from '../../services/notificaciones';
 import { EstrellasComponent } from '../compartidos/estrellas/estrellas';
-import { Canje, Compra, Recompensa, Resena } from '../../core/modelos';
+import { Canje, Compra, LugarEspera, Notificacion, Recompensa, Resena } from '../../core/modelos';
 import { errorLegible, formatearFuncion, parsearFechaLocal } from '../../core/utilidades';
 
-type Seccion = 'entradas' | 'peliculas' | 'puntos';
+// Las pestañas del perfil (espera y avisos se sumaron con el pedido del 10/03).
+type Seccion = 'entradas' | 'peliculas' | 'puntos' | 'espera' | 'avisos';
 
+// Tarjeta de "Mis películas": una por película, con la última fecha, cuántas veces la vio y su calificación.
 interface PeliculaVista {
   peliculaId: number;
   nombre: string;
@@ -34,10 +38,16 @@ export class PerfilComponent {
   private fidelidad = inject(FidelidadService);
   private peliculasSrv = inject(PeliculasService);
   private avisos = inject(AvisosService);
+  private listaEspera = inject(ListaEsperaService);
+  private notificacionesSrv = inject(NotificacionesService);
   private router = inject(Router);
 
+  // Pestaña activa desde la URL (/perfil?seccion=puntos).
   seccion = input<Seccion>();
 
+  // Datos del usuario: compras, recompensas, canjes y reseñas.
+  // confirmando = código de la compra que está por cancelar (muestra "¿Cancelar?").
+  // ultimoCanje = para resaltar en la tabla el canje recién hecho.
   cargando = signal(true);
   compras = signal<Compra[]>([]);
   recompensas = signal<Recompensa[]>([]);
@@ -45,9 +55,14 @@ export class PerfilComponent {
   resenas = signal<Resena[]>([]);
   confirmando = signal<string | null>(null);
   ultimoCanje = signal<string | null>(null);
+  // Listas de espera en las que está anotado/a y sus avisos (pedido del 10/03).
+  lugares = signal<LugarEspera[]>([]);
+  notificaciones = signal<Notificacion[]>([]);
+  readonly minutosTurno = MINUTOS_TURNO_ESPERA;
 
   activa = computed<Seccion>(() => this.seccion() ?? 'entradas');
 
+  // Compras pagadas de funciones que todavía no pasaron; "anteriores" son todas las demás.
   proximas = computed(() =>
     this.compras().filter((c) => c.estado === 'pagada' && parsearFechaLocal(c.funciones?.fecha_hora ?? '').getTime() > Date.now()),
   );
@@ -55,6 +70,8 @@ export class PerfilComponent {
 
   /** "Mis películas": todo lo que ya vio (funciones pasadas, no canceladas), una tarjeta por película */
   peliculasVistas = computed<PeliculaVista[]>(() => {
+    // Agrupa por película con un Map. Se saltean las canceladas y las funciones futuras
+    // (salvo que la entrada ya se haya validado en la puerta).
     const mapa = new Map<number, PeliculaVista>();
     const ahora = Date.now();
     for (const c of this.compras()) {
@@ -81,6 +98,7 @@ export class PerfilComponent {
     return [...mapa.values()].sort((a, b) => b.fecha.getTime() - a.fecha.getTime());
   });
 
+  // Actualiza puntos y crédito, y trae en paralelo compras, recompensas, canjes y reseñas.
   async ngOnInit() {
     try {
       await this.auth.refrescar();
@@ -95,6 +113,9 @@ export class PerfilComponent {
       this.recompensas.set(recompensas);
       this.canjes.set(canjes);
       this.resenas.set(resenas);
+      // Lista de espera y avisos: si la migración nueva no se corrió, quedan vacías sin romper el perfil.
+      await this.cargarEspera();
+      this.notificaciones.set(await this.notificacionesSrv.mias().catch(() => []));
     } catch (e) {
       this.avisos.error(errorLegible(e));
     } finally {
@@ -102,10 +123,41 @@ export class PerfilComponent {
     }
   }
 
+  // Primero procesa los turnos vencidos de cada función donde estoy anotado/a (puede que me haya
+  // llegado el turno o que se me haya vencido) y después lee mis lugares con su posición.
+  async cargarEspera() {
+    try {
+      const antes = await this.listaEspera.misLugares();
+      const funciones = [...new Set(antes.map((l) => l.funcion_id))];
+      await Promise.all(funciones.map((id) => this.listaEspera.avanzar(id)));
+      this.lugares.set(await this.listaEspera.misLugares());
+    } catch {
+      this.lugares.set([]);
+    }
+  }
+
+  // Salir de una lista de espera (si tenía el turno, las butacas pasan al siguiente).
+  async salirDeLista(l: LugarEspera) {
+    try {
+      await this.listaEspera.salir(l);
+      this.avisos.exito('Saliste de la lista de espera.');
+      await this.cargarEspera();
+    } catch (e) {
+      this.avisos.error(errorLegible(e));
+    }
+  }
+
+  // Texto de la función de un lugar en la lista ("sáb 14/3 · 20:30").
+  funcionDeLugar(l: LugarEspera) {
+    return l.funciones ? formatearFuncion(l.funciones.fecha_hora) : '';
+  }
+
+  // Cambia de pestaña escribiendo el query param (en "entradas" se borra porque es la de defecto).
   irA(seccion: Seccion) {
     this.router.navigate([], { queryParams: { seccion: seccion === 'entradas' ? null : seccion }, replaceUrl: true });
   }
 
+  // Ayudas para el template: texto de la función, de las butacas y del crédito a devolver.
   funcionTexto(c: Compra) {
     return c.funciones ? formatearFuncion(c.funciones.fecha_hora) : '';
   }
@@ -118,6 +170,7 @@ export class PerfilComponent {
     return Number(c.total_pagado) + Number(c.credito_usado);
   }
 
+  // Cancela la compra (pedido del 10/03): se devuelve crédito, no dinero. Se actualiza solo esa compra en la lista.
   async cancelar(c: Compra) {
     try {
       const credito = await this.comprasSrv.cancelar(c);
@@ -130,6 +183,7 @@ export class PerfilComponent {
     }
   }
 
+  // Canjea puntos por una recompensa y muestra cómo se usa según el tipo.
   async canjear(r: Recompensa) {
     try {
       const codigo = await this.fidelidad.canjear(r);
@@ -145,6 +199,7 @@ export class PerfilComponent {
     }
   }
 
+  // Califica desde "Mis películas": guarda la reseña manteniendo el comentario que ya tenía.
   async calificar(p: PeliculaVista, estrellas: number) {
     const u = this.auth.usuarioActual();
     if (!u) return;
